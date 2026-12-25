@@ -28,6 +28,10 @@ internal fun checkPreferences(prefs: SharedPreferences): String? {
         if (it !in 0..65535) return "The given port is out of 0-65535"
     }
 
+    getIntPrefValue(OscPrefKey.SSL_TIMEOUT, prefs).also {
+        if (it < 1) return "SSL timeout period must be >=1 second"
+    }
+
     val doSpecifyCerts = getBooleanPrefValue(OscPrefKey.SSL_DO_SPECIFY_CERT, prefs)
     val version = getStringPrefValue(OscPrefKey.SSL_VERSION, prefs)
     val certDir = getURIPrefValue(OscPrefKey.SSL_CERT_DIR, prefs)
@@ -46,7 +50,7 @@ internal fun checkPreferences(prefs: SharedPreferences): String? {
     if (doUseCustomSNI && customSNIHostname.isEmpty()) return "Custom SNI Hostname must not be blank"
 
     if (getBooleanPrefValue(OscPrefKey.PROXY_DO_USE_PROXY, prefs)) {
-        getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs).also {
+        getStringPrefValue(OscPrefKey.PROXY_HOSTNAME, prefs).also {
             if (it.isEmpty()) return "Proxy server hostname is missing"
         }
 
@@ -90,11 +94,6 @@ internal fun checkPreferences(prefs: SharedPreferences): String? {
     getIntPrefValue(OscPrefKey.RECONNECTION_COUNT, prefs).also {
         if (it < 1) return "Retry Count must be a positive integer"
     }
-
-    val doSaveLog = getBooleanPrefValue(OscPrefKey.LOG_DO_SAVE_LOG, prefs)
-    val logDir = getURIPrefValue(OscPrefKey.LOG_DIR, prefs)
-    if (doSaveLog && logDir == null) return "No log directory was selected"
-
 
     return null
 }

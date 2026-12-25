@@ -26,7 +26,6 @@ import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.preference.accessor.getIntPrefValue
 import kittoku.osc.preference.accessor.resetReconnectionLife
-import kittoku.osc.terminal.SSL_REQUEST_INTERVAL
 import kittoku.osc.unit.sstp.SSTP_MESSAGE_TYPE_CALL_ABORT
 import kittoku.osc.unit.sstp.SSTP_MESSAGE_TYPE_CALL_DISCONNECT
 import kittoku.osc.unit.sstp.SSTP_MESSAGE_TYPE_CALL_DISCONNECT_ACK
@@ -78,8 +77,9 @@ internal class Controller(internal val bridge: SharedBridge) {
             bridge.attachIPTerminal()
 
 
+            val sslTimeout = getIntPrefValue(OscPrefKey.SSL_TIMEOUT, bridge.prefs) * 1000L
             bridge.sslTerminal!!.initialize()
-            if (!expectProceeded(Where.SSL, SSL_REQUEST_INTERVAL)) {
+            if (!expectProceeded(Where.SSL, sslTimeout)) {
                 return@launch
             }
 
@@ -217,7 +217,15 @@ internal class Controller(internal val bridge: SharedBridge) {
         val received = if (timeout != null) {
             withTimeoutOrNull(timeout) {
                 bridge.controlMailbox.receive()
-            } ?: ControlMessage(where, Result.ERR_TIMEOUT)
+            } ?: ControlMessage(
+                where,
+                Result.ERR_TIMEOUT,
+                if (where == Where.SSL) {
+                    bridge.sslTerminal?.let { "Stage: ${it.currentStage} (${it.lastStageDetail})" }
+                } else {
+                    null
+                }
+            )
         } else {
             bridge.controlMailbox.receive()
         }

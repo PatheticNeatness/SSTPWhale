@@ -33,8 +33,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.yield
 import java.io.BufferedInputStream
+import java.io.EOFException
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.nio.ByteBuffer
@@ -73,10 +78,25 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
     private var jobInitialize: Job? = null
 
     private val doUseProxy = getBooleanPrefValue(OscPrefKey.PROXY_DO_USE_PROXY, bridge.prefs)
-    private val sslHostname = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, bridge.prefs)
+    private val sslHostname = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, bridge.prefs).trim()
     private val sslPort = getIntPrefValue(OscPrefKey.SSL_PORT, bridge.prefs)
+    private val sslTimeout = getIntPrefValue(OscPrefKey.SSL_TIMEOUT, bridge.prefs) * 1000
     private val selectedVersion = getStringPrefValue(OscPrefKey.SSL_VERSION, bridge.prefs)
     private val enabledSuites = getSetPrefValue(OscPrefKey.SSL_SUITES, bridge.prefs)
+
+    @Volatile
+    internal var currentStage: String = "INIT"
+        private set
+
+    @Volatile
+    internal var lastStageDetail: String = ""
+        private set
+
+    private fun updateStage(stage: String, detail: String) {
+        currentStage = stage
+        lastStageDetail = detail
+        bridge.service.logWriter?.write("SSL [$stage]: $detail")
+    }
 
     internal fun initialize() {
         jobInitialize = bridge.service.scope.launch(bridge.handler) {
@@ -152,30 +172,55 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
             engine.enabledCipherSuites = sortedSuites.toTypedArray()
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && getBooleanPrefValue(OscPrefKey.SSL_DO_USE_CUSTOM_SNI, bridge.prefs)) {
-            engine.sslParameters = engine.sslParameters.also {
-                it.serverNames = listOf(SNIHostName(getStringPrefValue(OscPrefKey.SSL_CUSTOM_SNI, bridge.prefs)))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val sniHost = if (getBooleanPrefValue(OscPrefKey.SSL_DO_USE_CUSTOM_SNI, bridge.prefs)) {
+                getStringPrefValue(OscPrefKey.SSL_CUSTOM_SNI, bridge.prefs).trim()
+            } else {
+                sslHostname
+            }
+            if (isValidSniHostname(sniHost)) {
+                engine.sslParameters = engine.sslParameters.also {
+                    it.serverNames = listOf(SNIHostName(sniHost))
+                }
             }
         }
 
-        val socketHostname = if (doUseProxy) getStringPrefValue(OscPrefKey.PROXY_HOSTNAME, bridge.prefs) else sslHostname
+        val socketHostname = if (doUseProxy) {
+            getStringPrefValue(OscPrefKey.PROXY_HOSTNAME, bridge.prefs).trim()
+        } else {
+            sslHostname
+        }
         val socketPort = if (doUseProxy) getIntPrefValue(OscPrefKey.PROXY_PORT, bridge.prefs) else sslPort
-        socket = Socket(socketHostname, socketPort).also {
+        socket = connectSocket(socketHostname, socketPort).also {
+            bridge.service.protect(it)
             socketInputStream = it.getInputStream()
             socketOutputStream = it.getOutputStream()
         }
 
         if (doUseProxy) {
+            updateStage("HTTP_PROXY", "Establishing HTTP CONNECT tunnel via $socketHostname:$socketPort")
             if (!establishProxy()) {
                 return false
             }
         }
 
-        inboundBuffer = ByteBuffer.allocate(engine.session.packetBufferSize).also { it.limit(0) }
-        outboundBuffer = ByteBuffer.allocate(engine.session.packetBufferSize)
+        val packetBufSize = engine.session.packetBufferSize.coerceAtLeast(32_768)
+        inboundBuffer = ByteBuffer.allocate(packetBufSize).also { it.limit(0) }
+        outboundBuffer = ByteBuffer.allocate(packetBufSize)
 
         try {
+            val protocols = engine.enabledProtocols.joinToString(",")
+            val sniLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                engine.sslParameters.serverNames?.joinToString(",") ?: "none"
+            } else {
+                "n/a"
+            }
+            updateStage("TLS_HANDSHAKE", "Starting TLS handshake (protocols=[$protocols], sni=$sniLabel)")
             startSSLHandshake()
+            updateStage(
+                "TLS_HANDSHAKE_DONE",
+                "Negotiated ${engine.session.protocol} / ${engine.session.cipherSuite}"
+            )
         } catch (e: CertificateException) {
             val cause = e.cause
             if (cause is CertPathValidatorException) {
@@ -190,6 +235,7 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         }
 
         if (getBooleanPrefValue(OscPrefKey.SSL_DO_VERIFY, bridge.prefs)) {
+            updateStage("HOSTNAME_VERIFY", "Verifying hostname $sslHostname")
             HttpsURLConnection.getDefaultHostnameVerifier().also {
                 if (!it.verify(sslHostname, engine.session)) {
                     bridge.controlMailbox.send(ControlMessage(Where.SSL, Result.ERR_VERIFICATION_FAILED))
@@ -201,8 +247,65 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         return true
     }
 
+    private fun connectSocket(hostname: String, port: Int): Socket {
+        updateStage("DNS_RESOLVE", "Resolving $hostname:$port")
+        val resolved = InetAddress.getAllByName(hostname)
+        if (resolved.isEmpty()) {
+            throw IOException("No IP addresses resolved for $hostname")
+        }
+
+        val ordered = resolved.sortedBy { if (it is Inet4Address) 0 else 1 }
+        bridge.service.logWriter?.write(
+            "SSL: Resolved $hostname -> ${ordered.joinToString { it.hostAddress ?: it.toString() }}"
+        )
+
+        val perAttemptTimeout = if (ordered.size == 1) {
+            sslTimeout
+        } else {
+            (sslTimeout / ordered.size).coerceAtLeast(3_000)
+        }
+
+        var lastException: IOException? = null
+        for (address in ordered) {
+            val ip = address.hostAddress ?: address.toString()
+            updateStage("TCP_CONNECT", "Connecting to $ip:$port (timeout=${perAttemptTimeout}ms)")
+            val candidate = Socket()
+            try {
+                candidate.connect(InetSocketAddress(address, port), perAttemptTimeout)
+                candidate.soTimeout = sslTimeout
+                bridge.service.logWriter?.write("SSL: TCP connected to $ip:$port")
+                return candidate
+            } catch (e: IOException) {
+                bridge.service.logWriter?.write(
+                    "SSL: TCP connect failed for $ip:$port (${e.javaClass.simpleName}: ${e.message})"
+                )
+                lastException = e
+                try {
+                    candidate.close()
+                } catch (_: IOException) { }
+            }
+        }
+
+        throw lastException ?: IOException("Failed to connect to $hostname:$port")
+    }
+
+    private fun isValidSniHostname(host: String): Boolean {
+        if (host.isEmpty() || !host.contains('.')) return false
+        if (host.contains(':')) return false // IPv6 literal
+        val ipv4Pattern = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
+        if (ipv4Pattern.matches(host)) return false
+        return try {
+            SNIHostName(host)
+            true
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
     private suspend fun startSSLHandshake() {
-        val tempBuffer = ByteBuffer.allocate(0)
+        val appBuffer = ByteBuffer.allocate(engine.session.applicationBufferSize.coerceAtLeast(16_384))
+        var wrapStep = 0
+        var unwrapStep = 0
 
         engine.beginHandshake()
 
@@ -211,21 +314,43 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
 
             when (engine.handshakeStatus) {
                 SSLEngineResult.HandshakeStatus.NEED_WRAP -> {
-                    val result = send(tempBuffer)
+                    appBuffer.clear()
+                    appBuffer.limit(0)
+                    val result = send(appBuffer)
+                    wrapStep += 1
+                    updateStage(
+                        "TLS_HANDSHAKE",
+                        "Sent TLS record #$wrapStep (${result.bytesProduced()}B), next=${result.handshakeStatus}"
+                    )
                     if (result.handshakeStatus == SSLEngineResult.HandshakeStatus.FINISHED) {
                         break
                     }
                 }
 
                 SSLEngineResult.HandshakeStatus.NEED_UNWRAP -> {
-                    val result = receive(tempBuffer)
+                    appBuffer.clear()
+                    appBuffer.limit(0)
+                    val result = receive(appBuffer)
+                    unwrapStep += 1
+                    updateStage(
+                        "TLS_HANDSHAKE",
+                        "Unwrapped TLS record #$unwrapStep (${result.bytesConsumed()}B), next=${result.handshakeStatus}"
+                    )
                     if (result.handshakeStatus == SSLEngineResult.HandshakeStatus.FINISHED) {
                         break
                     }
                 }
 
-                else -> {
-                    throw NotImplementedError(engine.handshakeStatus.name)
+                SSLEngineResult.HandshakeStatus.NEED_TASK -> {
+                    while (true) {
+                        val task = engine.delegatedTask ?: break
+                        task.run()
+                    }
+                }
+
+                SSLEngineResult.HandshakeStatus.FINISHED,
+                SSLEngineResult.HandshakeStatus.NOT_HANDSHAKING -> {
+                    break
                 }
             }
         }
@@ -278,15 +403,17 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
     }
 
     private suspend fun establishHttp(): Boolean {
-        val buffer = ByteBuffer.allocate(getApplicationBufferSize())
+        val buffer = ByteBuffer.allocate(getApplicationBufferSize().coerceAtLeast(16_384))
+        val hostHeader = if (sslPort == 443) sslHostname else "$sslHostname:$sslPort"
 
         val request = arrayOf(
             "SSTP_DUPLEX_POST /sra_{BA195980-CD49-458b-9E23-C84EE0ADCD75}/ HTTP/1.1",
             "Content-Length: 18446744073709551615",
-            "Host: $sslHostname",
+            "Host: $hostHeader",
             "SSTPCORRELATIONID: {${bridge.guid}}"
         ).joinToString(separator = HTTP_DELIMITER, postfix = HTTP_SUFFIX).toByteArray(Charsets.US_ASCII)
 
+        updateStage("SSTP_HTTP_REQUEST", "Sending SSTP_DUPLEX_POST (Host: $hostHeader)")
         buffer.put(request)
         buffer.flip()
 
@@ -295,6 +422,7 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         buffer.position(0)
         buffer.limit(0)
 
+        updateStage("SSTP_HTTP_RESPONSE", "Waiting for SSTP HTTP 200 response")
         var response = ""
         outer@ while (true) {
             receive(buffer)
@@ -308,8 +436,10 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
             }
         }
 
-        if (!response.split(HTTP_DELIMITER)[0].contains("200")) {
-            bridge.controlMailbox.send(ControlMessage(Where.SSL, Result.ERR_UNEXPECTED_MESSAGE))
+        val statusLine = response.split(HTTP_DELIMITER).firstOrNull().orEmpty()
+        updateStage("SSTP_HTTP_DONE", "Response: $statusLine")
+        if (!statusLine.contains("200")) {
+            bridge.controlMailbox.send(ControlMessage(Where.SSL, Result.ERR_UNEXPECTED_MESSAGE, statusLine))
             return false
         }
 
@@ -423,6 +553,12 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
                     buffer.position(startPayload)
 
                     inboundBuffer.slide()
+                    if (inboundBuffer.capacityAfterLimit == 0) {
+                        val grown = ByteBuffer.allocate(inboundBuffer.capacity() * 2)
+                        grown.put(inboundBuffer)
+                        grown.flip()
+                        inboundBuffer = grown
+                    }
 
                     try {
                         val readSize = socketInputStream.read(
@@ -431,8 +567,16 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
                             inboundBuffer.capacityAfterLimit
                         )
 
+                        if (readSize < 0) {
+                            throw EOFException("SSL peer closed connection during $currentStage")
+                        }
+
                         inboundBuffer.limit(inboundBuffer.limit() + readSize)
                     } catch (_: SocketTimeoutException) { }
+                }
+
+                SSLEngineResult.Status.CLOSED -> {
+                    throw EOFException("SSLEngine closed during $currentStage")
                 }
 
                 else -> {

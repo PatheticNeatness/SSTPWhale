@@ -13,6 +13,7 @@ internal enum class OscPrefKey {
     HOME_CONNECTOR,
     HOME_STATUS,
     SSL_PORT,
+    SSL_TIMEOUT,
     SSL_VERSION,
     SSL_DO_VERIFY,
     SSL_DO_SPECIFY_CERT,
@@ -28,6 +29,7 @@ internal enum class OscPrefKey {
     PROXY_PASSWORD,
     PPP_MRU,
     PPP_MTU,
+    PPP_ADJUST_TCP_MSS,
     PPP_AUTH_PROTOCOLS,
     PPP_AUTH_TIMEOUT,
     PPP_IPv4_ENABLED,
@@ -62,6 +64,7 @@ internal val DEFAULT_BOOLEAN_MAP = mapOf(
     OscPrefKey.SSL_DO_SELECT_SUITES to false,
     OscPrefKey.SSL_DO_USE_CUSTOM_SNI to false,
     OscPrefKey.PROXY_DO_USE_PROXY to false,
+    OscPrefKey.PPP_ADJUST_TCP_MSS to false,
     OscPrefKey.PPP_IPv4_ENABLED to true,
     OscPrefKey.PPP_DO_REQUEST_STATIC_IPv4_ADDRESS to false,
     OscPrefKey.PPP_IPv6_ENABLED to false,
@@ -78,6 +81,7 @@ internal val DEFAULT_BOOLEAN_MAP = mapOf(
 
 internal val DEFAULT_INT_MAP = mapOf(
     OscPrefKey.SSL_PORT to 443,
+    OscPrefKey.SSL_TIMEOUT to 10,
     OscPrefKey.PROXY_PORT to 8080,
     OscPrefKey.PPP_MRU to DEFAULT_MRU,
     OscPrefKey.PPP_MTU to DEFAULT_MTU,

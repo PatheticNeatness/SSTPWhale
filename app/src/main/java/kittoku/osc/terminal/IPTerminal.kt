@@ -6,6 +6,7 @@ import kittoku.osc.Result
 import kittoku.osc.SharedBridge
 import kittoku.osc.Where
 import kittoku.osc.extension.toHexByteArray
+import kittoku.osc.io.TcpMssClamper
 import kittoku.osc.preference.LIST_TYPE_ALLOWED
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.getBooleanPrefValue
@@ -79,6 +80,14 @@ internal class IPTerminal(private val bridge: SharedBridge) {
 
         bridge.builder.setMtu(bridge.PPP_MTU)
         bridge.builder.setBlocking(true)
+        bridge.service.logWriter?.write(
+            "IP: Configured MTU=${bridge.PPP_MTU}, TCP MSS adjustment=${bridge.PPP_ADJUST_TCP_MSS}" +
+                if (bridge.PPP_ADJUST_TCP_MSS) {
+                    " (IPv4 MSS=${TcpMssClamper.ipv4MssForMtu(bridge.PPP_MTU)}, IPv6 MSS=${TcpMssClamper.ipv6MssForMtu(bridge.PPP_MTU)})"
+                } else {
+                    ""
+                }
+        )
 
         fd = bridge.builder.establish()!!.also {
             inputStream = FileInputStream(it.fileDescriptor)
@@ -149,6 +158,9 @@ internal class IPTerminal(private val bridge: SharedBridge) {
     internal fun writePacket(start: Int, size: Int, buffer: ByteBuffer) {
         // nothing will be written until initialized
         // the position won't be changed
+        if (bridge.PPP_ADJUST_TCP_MSS) {
+            TcpMssClamper.clampIfNeeded(buffer.array(), start, size, bridge.PPP_MTU)
+        }
         outputStream?.write(buffer.array(), start, size)
     }
 

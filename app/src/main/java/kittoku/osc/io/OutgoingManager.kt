@@ -95,6 +95,15 @@ internal class OutgoingManager(private val bridge: SharedBridge) {
             }
         }
 
+        if (bridge.PPP_ADJUST_TCP_MSS) {
+            TcpMssClamper.clampIfNeeded(
+                packet.array(),
+                packet.position(),
+                packet.remaining(),
+                bridge.PPP_MTU,
+            )
+        }
+
         mainBuffer.putShort(SSTP_PACKET_TYPE_DATA)
         mainBuffer.putShort((packet.remaining() + PREFIX_SIZE).toShort())
         mainBuffer.putShort(PPP_HDLC_HEADER)

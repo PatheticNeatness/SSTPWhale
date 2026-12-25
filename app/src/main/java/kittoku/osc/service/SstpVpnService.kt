@@ -140,30 +140,34 @@ internal class SstpVpnService : VpnService() {
     }
 
     private fun prepareLogWriter() {
-        val currentDateTime = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
-        val filename = "log_osc_${currentDateTime}.txt"
-
         val prefURI = getURIPrefValue(OscPrefKey.LOG_DIR, prefs)
         if (prefURI == null) {
-            notifyError("LOG: ERR_NULL_PREFERENCE")
+            // In-app log viewer only when no external directory is configured
+            logWriter = LogWriter(null)
             return
         }
+
+        val currentDateTime = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+        val filename = "log_osc_${currentDateTime}.txt"
 
         val dirURI = DocumentFile.fromTreeUri(this, prefURI)
         if (dirURI == null) {
             notifyError("LOG: ERR_NULL_DIRECTORY")
+            logWriter = LogWriter(null)
             return
         }
 
         val fileURI = dirURI.createFile("text/plain", filename)
         if (fileURI == null) {
             notifyError("LOG: ERR_NULL_FILE")
+            logWriter = LogWriter(null)
             return
         }
 
         val stream = contentResolver.openOutputStream(fileURI.uri, "wa")
         if (stream == null) {
             notifyError("LOG: ERR_NULL_STREAM")
+            logWriter = LogWriter(null)
             return
         }
 

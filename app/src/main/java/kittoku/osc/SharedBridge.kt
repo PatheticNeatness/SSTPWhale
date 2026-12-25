@@ -98,6 +98,7 @@ internal class SharedBridge(internal val service: SstpVpnService) {
     internal val HOME_PASSWORD = getStringPrefValue(OscPrefKey.HOME_PASSWORD, prefs)
     internal val PPP_MRU = getIntPrefValue(OscPrefKey.PPP_MRU, prefs)
     internal val PPP_MTU = getIntPrefValue(OscPrefKey.PPP_MTU, prefs)
+    internal val PPP_ADJUST_TCP_MSS = getBooleanPrefValue(OscPrefKey.PPP_ADJUST_TCP_MSS, prefs)
     internal val PPP_AUTH_PROTOCOLS = getSetPrefValue(OscPrefKey.PPP_AUTH_PROTOCOLS, prefs)
     internal val PPP_IPv4_ENABLED = getBooleanPrefValue(OscPrefKey.PPP_IPv4_ENABLED, prefs)
     internal val PPP_IPv6_ENABLED = getBooleanPrefValue(OscPrefKey.PPP_IPv6_ENABLED, prefs)

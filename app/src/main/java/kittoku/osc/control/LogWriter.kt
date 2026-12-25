@@ -9,15 +9,20 @@ import java.util.Date
 import java.util.Locale
 
 
-internal class LogWriter(logOutput: OutputStream) {
+internal class LogWriter(logOutput: OutputStream?) {
     private val mutex = Mutex()
-    private val outputStream = BufferedOutputStream(logOutput)
+    private val outputStream = logOutput?.let { BufferedOutputStream(it) }
     private val currentTime: String
         get() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault()).format(Date())
 
     internal fun write(message: String) {
+        val timestamp = currentTime
+        SessionLogStore.append(timestamp, message)
         // use directly if it's cannot be race condition, like onCreate and onDestroy
-        outputStream.write("[$currentTime] $message\n".toByteArray(Charsets.UTF_8))
+        outputStream?.let { stream ->
+            stream.write("[$timestamp] $message\n".toByteArray(Charsets.UTF_8))
+            stream.flush()
+        }
     }
 
     internal suspend fun report(message: String) {
@@ -25,7 +30,7 @@ internal class LogWriter(logOutput: OutputStream) {
     }
 
     internal fun close() {
-        outputStream.flush()
-        outputStream.close()
+        outputStream?.flush()
+        outputStream?.close()
     }
 }

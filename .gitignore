@@ -8,3 +8,6 @@
 /local.properties
 /playground
 /releases
+
+keystore.properties
+.kotlin/
