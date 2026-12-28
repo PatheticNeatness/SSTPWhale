@@ -9,6 +9,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +23,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Tune
@@ -94,6 +97,7 @@ import kittoku.osc.ui.components.ConfirmActionDialog
 import kittoku.osc.ui.components.SaveProfileDialog
 import kittoku.osc.ui.screen.HomeScreen
 import kittoku.osc.ui.screen.ProfilesScreen
+import kittoku.osc.ui.screen.SettingsCategory
 import kittoku.osc.ui.screen.SettingsScreen
 import kittoku.osc.ui.state.rememberOscPreferenceStore
 import kittoku.osc.ui.theme.OpenSstpTheme
@@ -137,17 +141,21 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.OpenDocument(),
     ) { uri ->
         uri?.also {
-            val profile = contentResolver.openInputStream(it)?.use { stream ->
-                BufferedInputStream(stream).reader(Charsets.UTF_8).use { reader ->
-                    deserializeProfile(reader.readText())
+            try {
+                val profile = contentResolver.openInputStream(it)?.use { stream ->
+                    BufferedInputStream(stream).reader(Charsets.UTF_8).use { reader ->
+                        deserializeProfile(reader.readText())
+                    }
                 }
-            }
 
-            if (profile == null) {
-                snackbarEvents.tryEmit("Import failed: invalid profile file")
-            } else {
-                importProfile(profile, prefs)
-                snackbarEvents.tryEmit("Profile imported")
+                if (profile == null) {
+                    snackbarEvents.tryEmit("Import failed: invalid profile file")
+                } else {
+                    importProfile(profile, prefs)
+                    snackbarEvents.tryEmit("Profile imported")
+                }
+            } catch (_: Exception) {
+                snackbarEvents.tryEmit("Import failed: unable to read file")
             }
         }
     }
@@ -156,12 +164,16 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
         uri?.also {
-            contentResolver.openOutputStream(it)?.use { stream ->
-                BufferedOutputStream(stream).use { buffered ->
-                    buffered.write(serializeProfile(prefs).toByteArray(Charsets.UTF_8))
+            try {
+                contentResolver.openOutputStream(it)?.use { stream ->
+                    BufferedOutputStream(stream).use { buffered ->
+                        buffered.write(serializeProfile(prefs).toByteArray(Charsets.UTF_8))
+                    }
                 }
+                snackbarEvents.tryEmit("Profile exported")
+            } catch (_: Exception) {
+                snackbarEvents.tryEmit("Export failed: unable to write file")
             }
-            snackbarEvents.tryEmit("Profile exported")
         }
     }
 
@@ -170,10 +182,12 @@ class MainActivity : ComponentActivity() {
     ) { result ->
         val uri = if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.also {
-                contentResolver.takePersistableUriPermission(
-                    it,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
+                runCatching {
+                    contentResolver.takePersistableUriPermission(
+                        it,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                }
             }
         } else {
             null
@@ -189,10 +203,12 @@ class MainActivity : ComponentActivity() {
     ) { result ->
         val uri = if (result.resultCode == Activity.RESULT_OK) {
             result.data?.data?.also {
-                contentResolver.takePersistableUriPermission(
-                    it,
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
+                runCatching {
+                    contentResolver.takePersistableUriPermission(
+                        it,
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                    )
+                }
             }
         } else {
             null
@@ -224,9 +240,12 @@ class MainActivity : ComponentActivity() {
                     onToggleConnection = ::handleToggleConnection,
                     onImportProfile = { importLauncher.launch(arrayOf("application/json")) },
                     onExportProfile = {
-                        val filename = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs)
-                            .ifBlank { "sstp_profile" } + ".json"
-                        exportLauncher.launch(filename)
+                        val safeBase = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs)
+                            .trim()
+                            .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+                            .trim('_')
+                            .ifBlank { "sstp_profile" }
+                        exportLauncher.launch("$safeBase.json")
                     },
                     onPickCertDir = {
                         Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).also {
@@ -315,6 +334,7 @@ private fun MainAppContent(
     val coroutineScope = rememberCoroutineScope()
 
     var currentTab by rememberSaveable { mutableStateOf(MainTab.HOME) }
+    var activeSettingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
@@ -322,6 +342,12 @@ private fun MainAppContent(
     var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+
+    val inSettingsSubmenu = currentTab == MainTab.SETTINGS && activeSettingsCategory != null
+
+    BackHandler(enabled = inSettingsSubmenu) {
+        activeSettingsCategory = null
+    }
 
     val homeListState = rememberLazyListState()
     val profilesListState = rememberLazyListState()
@@ -336,8 +362,8 @@ private fun MainAppContent(
     val isScrolling = activeListState.isScrollInProgress
     var isFloatingBarVisible by remember { mutableStateOf(true) }
 
-    LaunchedEffect(currentTab, isScrolling) {
-        if (isScrolling) {
+    LaunchedEffect(currentTab, inSettingsSubmenu, isScrolling) {
+        if (inSettingsSubmenu || isScrolling) {
             isFloatingBarVisible = false
         } else {
             delay(180L)
@@ -383,25 +409,50 @@ private fun MainAppContent(
         topBar = {
             TopAppBar(
                 scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    if (inSettingsSubmenu) {
+                        IconButton(onClick = { activeSettingsCategory = null }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to Settings",
+                            )
+                        }
+                    }
+                },
                 title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = appTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                        )
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                            shape = MaterialTheme.shapes.small,
+                    val submenu = if (inSettingsSubmenu) activeSettingsCategory else null
+                    if (submenu != null) {
+                        Column {
+                            Text(
+                                text = submenu.title,
+                                style = MaterialTheme.typography.titleLarge,
+                            )
+                            Text(
+                                text = "Settings",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    } else {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             Text(
-                                text = "v${BuildConfig.VERSION_NAME}",
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                text = appTitle,
+                                style = MaterialTheme.typography.titleLarge,
                             )
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                shape = MaterialTheme.shapes.small,
+                            ) {
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
                 },
@@ -521,6 +572,8 @@ private fun MainAppContent(
                     MainTab.SETTINGS -> {
                         SettingsScreen(
                             state = state,
+                            activeCategory = activeSettingsCategory,
+                            onSelectCategory = { activeSettingsCategory = it },
                             onUpdateBoolean = { key, value -> store.setBoolean(key, value) },
                             onUpdateInt = { key, value -> store.setInt(key, value) },
                             onUpdateString = { key, value -> store.setString(key, value) },
@@ -590,7 +643,12 @@ private fun MainAppContent(
                             label = tab.label,
                             icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             selected = selected,
-                            onClick = { currentTab = tab },
+                            onClick = {
+                                if (tab != MainTab.SETTINGS || currentTab == MainTab.SETTINGS) {
+                                    activeSettingsCategory = null
+                                }
+                                currentTab = tab
+                            },
                         )
                     }
                 }

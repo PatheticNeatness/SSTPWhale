@@ -35,28 +35,32 @@ internal class SstpTileService : TileService() {
         get() = VpnService.prepare(this) == null
 
     private fun invalidateTileState() {
-        qsTile.state = Tile.STATE_UNAVAILABLE
-        qsTile.updateTile()
+        qsTile?.let { tile ->
+            tile.state = Tile.STATE_UNAVAILABLE
+            tile.updateTile()
+        }
     }
 
     private fun updateTileState() {
-        qsTile.state = if (rootState) {
-            Tile.STATE_ACTIVE
-        } else {
-            Tile.STATE_INACTIVE
+        qsTile?.let { tile ->
+            tile.state = if (rootState) {
+                Tile.STATE_ACTIVE
+            } else {
+                Tile.STATE_INACTIVE
+            }
+            tile.updateTile()
         }
-
-        qsTile.updateTile()
     }
 
-    private fun flipTileState() {
-        qsTile.state = if (qsTile.state == Tile.STATE_ACTIVE) {
+    private fun flipTileState(): Int? {
+        val tile = qsTile ?: return null
+        tile.state = if (tile.state == Tile.STATE_ACTIVE) {
             Tile.STATE_INACTIVE
         } else {
             Tile.STATE_ACTIVE
         }
-
-        qsTile.updateTile()
+        tile.updateTile()
+        return tile.state
     }
 
     private fun initializeState() {
@@ -94,9 +98,7 @@ internal class SstpTileService : TileService() {
     override fun onClick() {
         if (!isVpnPrepared || checkPreferences(prefs) != null) return
 
-        flipTileState()
-
-        when (qsTile.state) {
+        when (flipTileState()) {
             Tile.STATE_ACTIVE -> startVpnService(ACTION_VPN_CONNECT)
             Tile.STATE_INACTIVE -> startVpnService(ACTION_VPN_DISCONNECT)
         }

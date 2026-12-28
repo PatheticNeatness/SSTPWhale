@@ -26,7 +26,9 @@ internal class OutgoingManager(private val bridge: SharedBridge) {
     private var jobMain: Job? = null
     private var jobRetrieve: Job? = null
 
-    private val mainBuffer = ByteBuffer.allocate(bridge.sslTerminal!!.getApplicationBufferSize())
+    private val mainBuffer = ByteBuffer.allocate(
+        maxOf(bridge.sslTerminal!!.getApplicationBufferSize(), PREFIX_SIZE + bridge.PPP_MTU)
+    )
     private val channel = Channel<ByteBuffer>(0)
 
     internal fun launchJobMain() {
@@ -62,11 +64,11 @@ internal class OutgoingManager(private val bridge: SharedBridge) {
 
             while (isActive) {
                 isBlockingAlpha = if (isBlockingAlpha) {
-                    bridge.ipTerminal!!.readPacket(bufferAlpha)
+                    if (!bridge.ipTerminal!!.readPacket(bufferAlpha)) break
                     channel.send(bufferAlpha)
                     false
                 } else {
-                    bridge.ipTerminal!!.readPacket(bufferBeta)
+                    if (!bridge.ipTerminal!!.readPacket(bufferBeta)) break
                     channel.send(bufferBeta)
                     true
                 }
@@ -75,6 +77,8 @@ internal class OutgoingManager(private val bridge: SharedBridge) {
     }
 
     private suspend fun load(packet: ByteBuffer): Boolean { // true if data protocol is enabled
+        if (packet.remaining() < 4) return false
+
         val header = packet.getInt(0)
         val protocol = when (header and IP_VERSION_MASK) {
             IPv4_VERSION_HEADER -> {

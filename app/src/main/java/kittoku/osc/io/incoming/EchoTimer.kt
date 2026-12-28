@@ -1,5 +1,7 @@
 package kittoku.osc.io.incoming
 
+import android.os.SystemClock
+
 internal class EchoTimer(private val interval: Long, private val echoFunction: suspend () -> Unit) {
     private var lastTicked = 0L
     private var deadline = 0L
@@ -7,10 +9,10 @@ internal class EchoTimer(private val interval: Long, private val echoFunction: s
     private var isEchoWaited = false
 
     private val isOutOfTime: Boolean
-        get() = System.currentTimeMillis() - lastTicked > interval
+        get() = SystemClock.elapsedRealtime() - lastTicked > interval
 
     private val isDead: Boolean
-        get() = System.currentTimeMillis() > deadline
+        get() = SystemClock.elapsedRealtime() > deadline
 
     internal suspend fun checkAlive(): Boolean {
         if (isOutOfTime) {
@@ -21,7 +23,7 @@ internal class EchoTimer(private val interval: Long, private val echoFunction: s
             } else {
                 echoFunction.invoke()
                 isEchoWaited = true
-                deadline = System.currentTimeMillis() + interval
+                deadline = SystemClock.elapsedRealtime() + interval
             }
         }
 
@@ -29,7 +31,7 @@ internal class EchoTimer(private val interval: Long, private val echoFunction: s
     }
 
     internal fun tick() {
-        lastTicked = System.currentTimeMillis()
+        lastTicked = SystemClock.elapsedRealtime()
         isEchoWaited = false
     }
 }

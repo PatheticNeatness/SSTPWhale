@@ -45,15 +45,14 @@ internal class NetworkObserver(val bridge: SharedBridge) {
     }
 
     private fun updateSummary(properties: LinkProperties) {
+        val session = bridge.sslTerminal?.getSessionOrNull() ?: return
+        if (!session.isValid) return
+
         val summary = mutableListOf<String>()
 
-        bridge.sslTerminal!!.getSession().also {
-            if (!it.isValid) return
-
-            summary.add("[SSL/TLS Parameters]")
-            summary.add("PROTOCOL: ${it.protocol}")
-            summary.add("SUITE: ${it.cipherSuite}")
-        }
+        summary.add("[SSL/TLS Parameters]")
+        summary.add("PROTOCOL: ${session.protocol}")
+        summary.add("SUITE: ${session.cipherSuite}")
         summary.add("")
 
         summary.add("[Assigned IP Address]")
@@ -84,11 +83,7 @@ internal class NetworkObserver(val bridge: SharedBridge) {
             bridge.selectedApps.forEach { summary.add(it.label) }
         }
 
-        summary.reduce { acc, s ->
-            acc + "\n" + s
-        }.also {
-            setStringPrefValue(it, OscPrefKey.HOME_STATUS, bridge.prefs)
-        }
+        setStringPrefValue(summary.joinToString("\n"), OscPrefKey.HOME_STATUS, bridge.prefs)
     }
 
     private fun wipeStatus() {

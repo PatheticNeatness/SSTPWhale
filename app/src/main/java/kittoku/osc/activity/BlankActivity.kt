@@ -42,11 +42,16 @@ class BlankActivity : ComponentActivity() {
             result.data?.data?.also { uri ->
                 val certBytes = intent.getByteArrayExtra(EXTRA_KEY_CERT)
                 if (certBytes != null) {
-                    contentResolver.openOutputStream(uri, "w")?.use { output ->
-                        BufferedOutputStream(output).use { buffered ->
-                            buffered.write(certBytes)
-                            buffered.flush()
+                    try {
+                        contentResolver.openOutputStream(uri, "w")?.use { output ->
+                            BufferedOutputStream(output).use { buffered ->
+                                buffered.write(certBytes)
+                                buffered.flush()
+                            }
                         }
+                        Toast.makeText(this, "Certificate saved", Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Failed to save certificate", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -58,15 +63,20 @@ class BlankActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val type = intent.extras?.getInt(EXTRA_KEY_TYPE)
-            ?: throw IllegalArgumentException("Missing EXTRA_KEY_TYPE in $intent")
+        val type = intent.extras?.getInt(EXTRA_KEY_TYPE, -1) ?: -1
+        if (type == -1) {
+            finish()
+            return
+        }
 
         if (type == BLANK_ACTIVITY_TYPE_SAVE_CERT) {
-            Intent(Intent.ACTION_CREATE_DOCUMENT).also {
-                it.addCategory(Intent.CATEGORY_OPENABLE)
-                it.setType("application/x-x509-ca-cert")
-                it.putExtra(Intent.EXTRA_TITLE, intent.getStringExtra(EXTRA_KEY_FILENAME))
-                saveCertLauncher.launch(it)
+            if (savedInstanceState == null) {
+                Intent(Intent.ACTION_CREATE_DOCUMENT).also {
+                    it.addCategory(Intent.CATEGORY_OPENABLE)
+                    it.setType("application/x-x509-ca-cert")
+                    it.putExtra(Intent.EXTRA_TITLE, intent.getStringExtra(EXTRA_KEY_FILENAME))
+                    saveCertLauncher.launch(it)
+                }
             }
             return
         }

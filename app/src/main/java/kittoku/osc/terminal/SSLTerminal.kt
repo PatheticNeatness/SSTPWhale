@@ -61,6 +61,8 @@ import javax.net.ssl.TrustManagerFactory
 
 private const val HTTP_DELIMITER = "\r\n"
 private const val HTTP_SUFFIX = "\r\n\r\n"
+private const val MAX_HTTP_RESPONSE_BYTES = 16_384
+private const val MAX_TLS_INBOUND_BUFFER_BYTES = 262_144
 
 internal const val SSL_REQUEST_INTERVAL = 10_000L
 
@@ -109,10 +111,14 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
     }
 
     private suspend fun createTrustManagers(): Array<TrustManager>? {
-        val document = DocumentFile.fromTreeUri(
-            bridge.service,
-            getURIPrefValue(OscPrefKey.SSL_CERT_DIR, bridge.prefs)!!
-        )!!
+        val certDirUri = getURIPrefValue(OscPrefKey.SSL_CERT_DIR, bridge.prefs)
+        val document = certDirUri?.let { DocumentFile.fromTreeUri(bridge.service, it) }
+        if (document == null || !document.canRead()) {
+            bridge.controlMailbox.send(
+                ControlMessage(Where.CERT, Result.ERR_PARSING_FAILED, "Certificate directory is unavailable or permission was revoked")
+            )
+            return null
+        }
 
         val certFactory = CertificateFactory.getInstance("X.509")
         val keyStore = KeyStore.getDefaultType().let {
@@ -122,19 +128,19 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
 
         for (file in document.listFiles()) {
             if (file.isFile) {
-                val stream = BufferedInputStream(bridge.service.contentResolver.openInputStream(file.uri))
-                val ca: X509Certificate
-
-                try {
-                    ca = certFactory.generateCertificate(stream) as X509Certificate
+                val rawStream = bridge.service.contentResolver.openInputStream(file.uri) ?: continue
+                val ca: X509Certificate = try {
+                    BufferedInputStream(rawStream).use { stream ->
+                        certFactory.generateCertificate(stream) as X509Certificate
+                    }
                 } catch (e: CertificateException) {
-                    bridge.controlMailbox.send(ControlMessage(Where.CERT, Result.ERR_PARSING_FAILED, generateParsingCertLog(file.name, e)))
-
+                    bridge.controlMailbox.send(
+                        ControlMessage(Where.CERT, Result.ERR_PARSING_FAILED, generateParsingCertLog(file.name, e))
+                    )
                     return null
                 }
 
-                keyStore.setCertificateEntry(file.name, ca)
-                stream.close()
+                keyStore.setCertificateEntry(file.name ?: file.uri.toString(), ca)
             }
         }
 
@@ -356,7 +362,16 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         }
     }
 
+    private fun containsHeaderInjection(value: String): Boolean {
+        return value.any { it == '\r' || it == '\n' }
+    }
+
     private suspend fun establishProxy(): Boolean {
+        if (containsHeaderInjection(sslHostname)) {
+            bridge.controlMailbox.send(ControlMessage(Where.PROXY, Result.ERR_UNEXPECTED_MESSAGE, "Invalid hostname characters"))
+            return false
+        }
+
         val username = getStringPrefValue(OscPrefKey.PROXY_USERNAME, bridge.prefs)
         val password = getStringPrefValue(OscPrefKey.PROXY_PASSWORD, bridge.prefs)
 
@@ -378,24 +393,33 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         socketOutputStream.write(request)
         socketOutputStream.flush()
 
-        var response = ""
+        val responseBuilder = StringBuilder()
         while (true) {
-            response += socketInputStream.read().toChar()
+            val b = socketInputStream.read()
+            if (b < 0) {
+                throw EOFException("HTTP proxy closed connection before sending response headers")
+            }
+            responseBuilder.append(b.toChar())
 
-            if (response.endsWith(HTTP_SUFFIX)) {
+            if (responseBuilder.length > MAX_HTTP_RESPONSE_BYTES) {
+                bridge.controlMailbox.send(ControlMessage(Where.PROXY, Result.ERR_UNEXPECTED_MESSAGE, "Proxy response header too large"))
+                return false
+            }
+
+            if (responseBuilder.endsWith(HTTP_SUFFIX)) {
                 break
             }
         }
 
-        val responseHeader = response.split(HTTP_DELIMITER)[0]
+        val responseHeader = responseBuilder.toString().split(HTTP_DELIMITER).firstOrNull().orEmpty()
 
-        if (responseHeader.contains("403")) {
-            bridge.controlMailbox.send(ControlMessage(Where.PROXY, Result.ERR_AUTHENTICATION_FAILED))
+        if (responseHeader.contains(" 407") || responseHeader.contains(" 403")) {
+            bridge.controlMailbox.send(ControlMessage(Where.PROXY, Result.ERR_AUTHENTICATION_FAILED, responseHeader))
             return false
         }
 
-        if (!responseHeader.contains("200")) {
-            bridge.controlMailbox.send(ControlMessage(Where.PROXY, Result.ERR_UNEXPECTED_MESSAGE))
+        if (!responseHeader.contains(" 200")) {
+            bridge.controlMailbox.send(ControlMessage(Where.PROXY, Result.ERR_UNEXPECTED_MESSAGE, responseHeader))
             return false
         }
 
@@ -403,6 +427,11 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
     }
 
     private suspend fun establishHttp(): Boolean {
+        if (containsHeaderInjection(sslHostname)) {
+            bridge.controlMailbox.send(ControlMessage(Where.SSL, Result.ERR_UNEXPECTED_MESSAGE, "Invalid hostname characters"))
+            return false
+        }
+
         val buffer = ByteBuffer.allocate(getApplicationBufferSize().coerceAtLeast(16_384))
         val hostHeader = if (sslPort == 443) sslHostname else "$sslHostname:$sslPort"
 
@@ -423,29 +452,34 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         buffer.limit(0)
 
         updateStage("SSTP_HTTP_RESPONSE", "Waiting for SSTP HTTP 200 response")
-        var response = ""
+        val responseBuilder = StringBuilder()
         outer@ while (true) {
             receive(buffer)
 
             for (i in 0 until buffer.remaining()) {
-                response += buffer.get().toIntAsUByte().toChar()
+                responseBuilder.append(buffer.get().toIntAsUByte().toChar())
 
-                if (response.endsWith(HTTP_SUFFIX)) {
+                if (responseBuilder.length > MAX_HTTP_RESPONSE_BYTES) {
+                    bridge.controlMailbox.send(ControlMessage(Where.SSL, Result.ERR_UNEXPECTED_MESSAGE, "SSTP HTTP response header too large"))
+                    return false
+                }
+
+                if (responseBuilder.endsWith(HTTP_SUFFIX)) {
                     break@outer
                 }
             }
         }
 
-        val statusLine = response.split(HTTP_DELIMITER).firstOrNull().orEmpty()
+        val statusLine = responseBuilder.toString().split(HTTP_DELIMITER).firstOrNull().orEmpty()
         updateStage("SSTP_HTTP_DONE", "Response: $statusLine")
-        if (!statusLine.contains("200")) {
+        if (!statusLine.contains(" 200")) {
             bridge.controlMailbox.send(ControlMessage(Where.SSL, Result.ERR_UNEXPECTED_MESSAGE, statusLine))
             return false
         }
 
 
-        socket!!.soTimeout = 1_000
-        bridge.service.protect(socket)
+        socket?.soTimeout = 1_000
+        socket?.let { bridge.service.protect(it) }
         return true
     }
 
@@ -518,8 +552,16 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
         return engine.session
     }
 
+    internal fun getSessionOrNull(): SSLSession? {
+        return if (::engine.isInitialized) engine.session else null
+    }
+
     internal fun getServerCertificate(): ByteArray {
-        return engine.session.peerCertificates[0].encoded
+        val certs = engine.session.peerCertificates
+        if (certs.isNullOrEmpty()) {
+            throw IOException("Peer did not present an X.509 certificate")
+        }
+        return certs[0].encoded
     }
 
     internal fun getApplicationBufferSize(): Int {
@@ -555,7 +597,11 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
 
                     inboundBuffer.slide()
                     if (inboundBuffer.capacityAfterLimit == 0) {
-                        val grown = ByteBuffer.allocate(inboundBuffer.capacity() * 2)
+                        val nextCapacity = inboundBuffer.capacity() * 2
+                        if (nextCapacity > MAX_TLS_INBOUND_BUFFER_BYTES) {
+                            throw IOException("TLS inbound record exceeds max buffer size ($MAX_TLS_INBOUND_BUFFER_BYTES bytes)")
+                        }
+                        val grown = ByteBuffer.allocate(nextCapacity)
                         grown.put(inboundBuffer)
                         grown.flip()
                         inboundBuffer = grown
@@ -600,20 +646,37 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
                 outboundBuffer.clear()
 
                 result = engine.wrap(buffer, outboundBuffer)
-                if (result.status != SSLEngineResult.Status.OK) {
-                    throw NotImplementedError(result.status.name)
-                }
+                when (result.status) {
+                    SSLEngineResult.Status.OK -> {
+                        socketOutputStream.write(
+                            outboundBuffer.array(),
+                            0,
+                            outboundBuffer.position()
+                        )
+                        if (!buffer.hasRemaining()) {
+                            socketOutputStream.flush()
+                            break
+                        }
+                    }
 
-                socketOutputStream.write(
-                    outboundBuffer.array(),
-                    0,
-                    outboundBuffer.position()
-                )
+                    SSLEngineResult.Status.BUFFER_OVERFLOW -> {
+                        val nextSize = maxOf(
+                            engine.session.packetBufferSize,
+                            outboundBuffer.capacity() * 2
+                        ).coerceAtMost(MAX_TLS_INBOUND_BUFFER_BYTES)
+                        if (nextSize <= outboundBuffer.capacity()) {
+                            throw IOException("TLS outbound buffer overflow")
+                        }
+                        outboundBuffer = ByteBuffer.allocate(nextSize)
+                    }
 
-                if (!buffer.hasRemaining()) {
-                    socketOutputStream.flush()
+                    SSLEngineResult.Status.CLOSED -> {
+                        throw EOFException("SSLEngine closed while sending during $currentStage")
+                    }
 
-                    break
+                    else -> {
+                        throw NotImplementedError(result.status.name)
+                    }
                 }
             }
 
@@ -623,6 +686,8 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
 
     internal fun close() {
         jobInitialize?.cancel()
-        socket?.close()
+        try {
+            socket?.close()
+        } catch (_: IOException) { }
     }
 }

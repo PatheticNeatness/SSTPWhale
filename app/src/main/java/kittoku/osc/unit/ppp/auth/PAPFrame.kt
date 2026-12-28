@@ -53,12 +53,18 @@ internal abstract class PAPAuthenticateAcknowledgement : PAPFrame() {
     override fun read(buffer: ByteBuffer) {
         readHeader(buffer)
 
-        when (val remaining = length - headerSize) {
-            0 -> {}
+        when (val remaining = givenLength - headerSize) {
+            0 -> {
+                message = ByteArray(0)
+            }
             in 1..Int.MAX_VALUE -> {
                 val messageLength = buffer.get().toIntAsUByte()
-                assertAlways(messageLength == remaining - 1)
+                assertAlways(messageLength <= remaining - 1)
                 message = ByteArray(messageLength).also { buffer.get(it) }
+                val trailingPadding = (remaining - 1) - messageLength
+                if (trailingPadding > 0) {
+                    buffer.position(buffer.position() + trailingPadding)
+                }
             }
 
             else -> throw ParsingDataUnitException()

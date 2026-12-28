@@ -67,7 +67,7 @@ import kotlinx.coroutines.withContext
 private data class InstalledAppRow(
     val packageName: String,
     val label: String,
-    val icon: ImageBitmap,
+    val icon: ImageBitmap?,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -91,8 +91,11 @@ internal fun AppsScreen(
         installedApps = withContext(Dispatchers.IO) {
             getInstalledAppInfos(state.routeShowBackgroundApps, pm)
                 .map { info ->
-                    val label = pm.getApplicationLabel(info).toString()
-                    val bitmap = pm.getApplicationIcon(info).toBitmap(width = 96, height = 96).asImageBitmap()
+                    val label = runCatching { pm.getApplicationLabel(info).toString() }
+                        .getOrDefault(info.packageName)
+                    val bitmap = runCatching {
+                        pm.getApplicationIcon(info).toBitmap(width = 96, height = 96).asImageBitmap()
+                    }.getOrNull()
                     InstalledAppRow(
                         packageName = info.packageName,
                         label = label,
@@ -310,13 +313,26 @@ internal fun AppsScreen(
                                 },
                             ),
                             leadingContent = {
-                                Image(
-                                    bitmap = app.icon,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp)),
-                                )
+                                if (app.icon != null) {
+                                    Image(
+                                        bitmap = app.icon,
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(12.dp)),
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier.size(40.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CheckCircleOutline,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             },
                             supportingContent = {
                                 Text(

@@ -1,5 +1,6 @@
 package kittoku.osc.control
 
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,7 +27,7 @@ internal object VpnTrafficTracker {
     private var lastTxSnapshot = 0L
 
     @Volatile
-    private var lastSampleMs = 0L
+    private var lastSampleElapsedMs = 0L
 
     @Volatile
     private var connectedSinceMs = 0L
@@ -42,22 +43,23 @@ internal object VpnTrafficTracker {
         txCounter.set(0L)
         lastRxSnapshot = 0L
         lastTxSnapshot = 0L
-        lastSampleMs = System.currentTimeMillis()
+        lastSampleElapsedMs = SystemClock.elapsedRealtime()
         connectedSinceMs = 0L
         connected = false
         _stats.value = VpnTrafficStats()
     }
 
     fun markConnected() {
-        val now = System.currentTimeMillis()
+        val nowWall = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
         connected = true
-        connectedSinceMs = now
+        connectedSinceMs = nowWall
         lastRxSnapshot = rxCounter.get()
         lastTxSnapshot = txCounter.get()
-        lastSampleMs = now
+        lastSampleElapsedMs = nowElapsed
         _stats.value = VpnTrafficStats(
             isConnected = true,
-            connectedSinceWallMs = now,
+            connectedSinceWallMs = nowWall,
             rxBytesPerSec = 0L,
             txBytesPerSec = 0L,
             totalRxBytes = lastRxSnapshot,
@@ -80,17 +82,17 @@ internal object VpnTrafficTracker {
     }
 
     fun sample(): VpnTrafficStats {
-        val now = System.currentTimeMillis()
+        val nowElapsed = SystemClock.elapsedRealtime()
         val rx = rxCounter.get()
         val tx = txCounter.get()
-        val elapsedMs = (now - lastSampleMs).coerceAtLeast(1L)
+        val elapsedMs = (nowElapsed - lastSampleElapsedMs).coerceAtLeast(1L)
 
         val rxSpeed = ((rx - lastRxSnapshot).coerceAtLeast(0L) * 1000L) / elapsedMs
         val txSpeed = ((tx - lastTxSnapshot).coerceAtLeast(0L) * 1000L) / elapsedMs
 
         lastRxSnapshot = rx
         lastTxSnapshot = tx
-        lastSampleMs = now
+        lastSampleElapsedMs = nowElapsed
 
         val snapshot = VpnTrafficStats(
             isConnected = connected,

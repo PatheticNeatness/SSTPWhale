@@ -23,12 +23,13 @@
 - **Material 3 Expressive UI (Jetpack Compose + Material 3 1.5.0)**
   - Uses `MaterialExpressiveTheme` with `MotionScheme.expressive()` spring animations, `SegmentedListItem` cards, shape-morphing `ToggleButton`, `LoadingIndicator`, and `LinearWavyProgressIndicator`.
   - **Dynamic Color (Material You)** on Android 12+ with an expressive Teal & Coral tonal palette fallback, plus an Android 13+ monochrome themed adaptive icon.
-  - **Auto-hiding floating navigation bar** (`HorizontalFloatingToolbar`) that hides while scrolling and smoothly springs back when you stop.
+  - **Organized Settings Hub & Submenus**: All configuration options are cleanly grouped into 5 drill-down submenus (*TLS & Security*, *HTTP Proxy*, *PPP & Protocol*, *DNS & Routing*, and *Reconnection & Diagnostics*) with live active-parameter summaries and animated Material 3 Expressive transitions.
+  - **Auto-hiding floating navigation bar** (`HorizontalFloatingToolbar`) that hides while scrolling (and inside Settings submenus) and smoothly springs back when you stop.
 - **Adjustment of TCP MSS & MTU Presets**
   - Bidirectional TCP `SYN` / `SYN-ACK` MSS clamping for both IPv4 (`MTU − 40`) and IPv6 (`MTU − 60`) with RFC 1624 incremental checksum recalculation.
   - One-tap MTU presets (`1280`, `1360`, `1400`, `1440`, `1500`) alongside custom input.
 - **Configurable SSL Timeout & Hardened TLS Handshake**
-  - Configurable **SSL Timeout** (`1–300s`) under **Settings → SSL Layer**, applied to both TCP connect and TLS/HTTP handshake.
+  - Configurable **SSL Timeout** (`1–300s`) under **Settings → TLS & Security**, applied to both TCP connect and TLS/HTTP handshake.
   - Multi-IP DNS resolution with IPv4-first fallback, explicit SNI for domain hostnames, dynamic `SSLEngine` buffer sizing, and full `NEED_TASK`/`FINISHED` handshake handling.
 - **Built-In Live Session Log Viewer**
   - Live monospace log preview card on **Home** and full-screen **Session Log** viewer with search, **Errors only**, **Auto-scroll**, **Copy**, and **Clear**—no external folder required (optional `.txt` file export still supported).
@@ -36,7 +37,7 @@
   - Ongoing foreground notification displays live connection status (`Connecting…` / `Connected • host`), live download/upload speeds (`↓` / `↑`), transferred totals, a running session timer, and a quick **Disconnect** action.
   - Connection error and reconnect notifications are completely silent and automatically dismiss once the tunnel reconnects.
 - **Built-In GitHub Auto-Updater**
-  - Checks [GitHub Releases](https://github.com/PatheticNeatness/SSTPWhale/releases) automatically on startup and on demand under **Settings → Updates & Project**, with in-app APK download progress and one-tap install.
+  - Checks [GitHub Releases](https://github.com/PatheticNeatness/SSTPWhale/releases) automatically on startup and on demand under **Settings → Updates & Maintenance**, with HTTPS-enforced APK download, package verification, progress indicator, and one-tap install.
 - **Full SSTP Feature Parity**
   - SoftEther / VPN Azure / MikroTik / Windows RRAS SSTP support, PAP / MS-CHAPv2 / EAP-MSCHAPv2, HTTP Proxy, Custom SNI, Custom CA certificates, Cipher Suite picker with search, Split Tunneling (Allowed/Disallowed Apps with search), Auto-Reconnect, Quick Settings Tile, and JSON Profile Import/Export.
 

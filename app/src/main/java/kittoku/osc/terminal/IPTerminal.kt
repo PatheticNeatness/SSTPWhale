@@ -14,6 +14,7 @@ import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.preference.accessor.getStringPrefValue
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.net.InetAddress
 import java.nio.ByteBuffer
 
@@ -42,10 +43,6 @@ internal class IPTerminal(private val bridge: SharedBridge) {
                 bridge.builder.addAddress(it, 32)
             }
 
-            if (doUseCustomDNSServer) {
-                bridge.builder.addDnsServer(getStringPrefValue(OscPrefKey.DNS_CUSTOM_ADDRESS, bridge.prefs))
-            }
-
             if (!bridge.currentProposedDNS.contentEquals(ByteArray(4))) {
                 InetAddress.getByAddress(bridge.currentProposedDNS).also {
                     bridge.builder.addDnsServer(it)
@@ -71,8 +68,20 @@ internal class IPTerminal(private val bridge: SharedBridge) {
             setIPv6BasedRouting()
         }
 
+        if (doUseCustomDNSServer) {
+            val customDns = getStringPrefValue(OscPrefKey.DNS_CUSTOM_ADDRESS, bridge.prefs).trim()
+            try {
+                bridge.builder.addDnsServer(customDns)
+            } catch (_: IllegalArgumentException) {
+                bridge.controlMailbox.send(
+                    ControlMessage(Where.IP, Result.ERR_INVALID_ADDRESS, "Invalid custom DNS server: $customDns")
+                )
+                return
+            }
+        }
+
         if (doAddCustomRoutes) {
-            addCustomRoutes()
+            if (!addCustomRoutes()) return
         }
 
         if (doEnableAppBasedRule) {
@@ -90,7 +99,15 @@ internal class IPTerminal(private val bridge: SharedBridge) {
                 }
         )
 
-        fd = bridge.builder.establish()!!.also {
+        val established = bridge.builder.establish()
+        if (established == null) {
+            bridge.controlMailbox.send(
+                ControlMessage(Where.IP, Result.ERR_VERIFICATION_FAILED, "VPN interface could not be established (permission revoked or another VPN active)")
+            )
+            return
+        }
+
+        fd = established.also {
             inputStream = FileInputStream(it.fileDescriptor)
             outputStream = FileOutputStream(it.fileDescriptor)
         }
@@ -131,32 +148,37 @@ internal class IPTerminal(private val bridge: SharedBridge) {
     }
 
     private suspend fun addCustomRoutes(): Boolean {
-        getStringPrefValue(OscPrefKey.ROUTE_CUSTOM_ROUTES, bridge.prefs).split("\n").filter { it.isNotEmpty() }.forEach {
-            val parsed = it.split("/")
-            if (parsed.size != 2) {
-                bridge.controlMailbox.send(ControlMessage(Where.ROUTE, Result.ERR_PARSING_FAILED))
-                return false
-            }
+        getStringPrefValue(OscPrefKey.ROUTE_CUSTOM_ROUTES, bridge.prefs)
+            .lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .forEach { line ->
+                val parsed = line.split("/")
+                if (parsed.size != 2) {
+                    bridge.controlMailbox.send(ControlMessage(Where.ROUTE, Result.ERR_PARSING_FAILED, "Invalid route: $line"))
+                    return false
+                }
 
-            val address = parsed[0]
-            val prefix = parsed[1].toIntOrNull()
-            if (prefix == null){
-                bridge.controlMailbox.send(ControlMessage(Where.ROUTE, Result.ERR_PARSING_FAILED))
-                return false
-            }
+                val address = parsed[0].trim()
+                val prefix = parsed[1].trim().toIntOrNull()
+                if (prefix == null) {
+                    bridge.controlMailbox.send(ControlMessage(Where.ROUTE, Result.ERR_PARSING_FAILED, "Invalid prefix in route: $line"))
+                    return false
+                }
 
-            try {
-                bridge.builder.addRoute(address, prefix)
-            } catch (_: IllegalArgumentException) {
-                bridge.controlMailbox.send(ControlMessage(Where.ROUTE, Result.ERR_PARSING_FAILED))
-                return false
+                try {
+                    bridge.builder.addRoute(address, prefix)
+                } catch (_: IllegalArgumentException) {
+                    bridge.controlMailbox.send(ControlMessage(Where.ROUTE, Result.ERR_PARSING_FAILED, "Rejected route: $line"))
+                    return false
+                }
             }
-        }
 
         return true
     }
 
     internal fun writePacket(start: Int, size: Int, buffer: ByteBuffer) {
+        if (size <= 0) return
         // nothing will be written until initialized
         // the position won't be changed
         if (bridge.PPP_ADJUST_TCP_MSS) {
@@ -166,13 +188,30 @@ internal class IPTerminal(private val bridge: SharedBridge) {
         VpnTrafficTracker.recordRx(size)
     }
 
-    internal fun readPacket(buffer: ByteBuffer) {
+    internal fun readPacket(buffer: ByteBuffer): Boolean {
         buffer.clear()
-        buffer.position(inputStream?.read(buffer.array(), 0, bridge.PPP_MTU) ?: buffer.position())
+        val readSize = inputStream?.read(buffer.array(), 0, bridge.PPP_MTU) ?: -1
+        if (readSize <= 0) {
+            buffer.limit(0)
+            return false
+        }
+        buffer.position(readSize)
         buffer.flip()
+        return true
     }
 
     internal fun close() {
-        fd?.close()
+        try {
+            inputStream?.close()
+        } catch (_: IOException) { }
+        try {
+            outputStream?.close()
+        } catch (_: IOException) { }
+        try {
+            fd?.close()
+        } catch (_: IOException) { }
+        inputStream = null
+        outputStream = null
+        fd = null
     }
 }

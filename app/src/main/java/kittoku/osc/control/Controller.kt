@@ -111,6 +111,7 @@ internal class Controller(internal val bridge: SharedBridge) {
 
 
             LCPClient(bridge).also {
+                lcpClient = it
                 incomingManager!!.registerMailbox(it)
                 it.launchJobNegotiation()
 
@@ -119,12 +120,14 @@ internal class Controller(internal val bridge: SharedBridge) {
                 }
 
                 incomingManager!!.unregisterMailbox(it)
+                lcpClient = null
             }
 
 
             val authTimeout = getIntPrefValue(OscPrefKey.PPP_AUTH_TIMEOUT, bridge.prefs) * 1000L
             when (bridge.currentAuth) {
                 AUTH_PROTOCOl_PAP -> PAPClient(bridge).also {
+                    papClient = it
                     incomingManager!!.registerMailbox(it)
                     it.launchJobAuth()
 
@@ -133,6 +136,7 @@ internal class Controller(internal val bridge: SharedBridge) {
                     }
 
                     incomingManager!!.unregisterMailbox(it)
+                    papClient = null
                 }
 
                 AUTH_PROTOCOL_MSCHAPv2 -> ChapMSCHAPV2Client(bridge).also {
@@ -164,6 +168,7 @@ internal class Controller(internal val bridge: SharedBridge) {
 
             if (bridge.PPP_IPv4_ENABLED) {
                 IpcpClient(bridge).also {
+                    ipcpClient = it
                     incomingManager!!.registerMailbox(it)
                     it.launchJobNegotiation()
 
@@ -172,12 +177,14 @@ internal class Controller(internal val bridge: SharedBridge) {
                     }
 
                     incomingManager!!.unregisterMailbox(it)
+                    ipcpClient = null
                 }
             }
 
 
             if (bridge.PPP_IPv6_ENABLED) {
                 Ipv6cpClient(bridge).also {
+                    ipv6cpClient = it
                     incomingManager!!.registerMailbox(it)
                     it.launchJobNegotiation()
 
@@ -186,6 +193,7 @@ internal class Controller(internal val bridge: SharedBridge) {
                     }
 
                     incomingManager!!.unregisterMailbox(it)
+                    ipv6cpClient = null
                 }
             }
 
@@ -265,7 +273,11 @@ internal class Controller(internal val bridge: SharedBridge) {
         }
     }
 
-    internal fun kill(isReconnectionRequested: Boolean, cleanup: (suspend () -> Unit)?) {
+    internal fun kill(
+        isReconnectionRequested: Boolean,
+        shouldCloseService: Boolean = true,
+        cleanup: (suspend () -> Unit)? = null,
+    ) {
         if (!mutex.tryLock()) return
 
         bridge.service.scope.launch {
@@ -280,10 +292,19 @@ internal class Controller(internal val bridge: SharedBridge) {
 
             if (isReconnectionRequested && isReconnectionAvailable) {
                 bridge.service.launchJobReconnect()
-            } else {
+            } else if (shouldCloseService) {
                 bridge.service.close()
             }
         }
+    }
+
+    internal fun shutdownNow() {
+        if (!mutex.tryLock()) return
+
+        observer?.close()
+        jobMain?.cancel()
+        cancelClients()
+        closeTerminals()
     }
 
     private fun cancelClients() {

@@ -154,6 +154,13 @@ internal class IncomingManager(internal val bridge: SharedBridge) {
 
                 when (buffer.probeShort(0)) {
                     SSTP_PACKET_TYPE_DATA -> {
+                        if (size < 8) {
+                            bridge.controlMailbox.send(
+                                ControlMessage(Where.INCOMING, Result.ERR_INVALID_PACKET_SIZE)
+                            )
+                            return@launch
+                        }
+
                         if (buffer.probeShort(4) != PPP_HDLC_HEADER) {
                             bridge.controlMailbox.send(
                                 ControlMessage(Where.SSTP_DATA, Result.ERR_UNKNOWN_TYPE)
@@ -176,9 +183,16 @@ internal class IncomingManager(internal val bridge: SharedBridge) {
                             processIPPacket(bridge.PPP_IPv6_ENABLED, size, buffer)
                             continue
                         }
-                        
 
-                        // CONTROL
+
+                        // CONTROL (requires 8B SSTP+PPP prefix + at least 4B PPP control header)
+                        if (size < 12) {
+                            bridge.controlMailbox.send(
+                                ControlMessage(Where.INCOMING, Result.ERR_INVALID_PACKET_SIZE)
+                            )
+                            return@launch
+                        }
+
                         val code = buffer.probeByte(8)
                         val isGo = when (protocol) {
                             PPP_PROTOCOL_LCP -> processLcpFrame(code, buffer)
@@ -196,6 +210,13 @@ internal class IncomingManager(internal val bridge: SharedBridge) {
                     }
 
                     SSTP_PACKET_TYPE_CONTROL -> {
+                        if (size < 8) {
+                            bridge.controlMailbox.send(
+                                ControlMessage(Where.INCOMING, Result.ERR_INVALID_PACKET_SIZE)
+                            )
+                            return@launch
+                        }
+
                         if (!processControlPacket(buffer.probeShort(4), buffer)) {
                             return@launch
                         }

@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kittoku.osc.BuildConfig
 import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.update.AppUpdateInfo
@@ -51,13 +55,28 @@ internal fun AppUpdateDialog(
     onOpenReleasePage: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf<Float?>(0f) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var needsInstallPermission by remember { mutableStateOf(false) }
+    var canInstall by remember { mutableStateOf(AppUpdater.canInstallPackages(context)) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                canInstall = AppUpdater.canInstallPackages(context)
+                if (canInstall && needsInstallPermission) {
+                    needsInstallPermission = false
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     fun triggerInstall(file: File) {
         when (AppUpdater.launchApkInstaller(context, file)) {
@@ -205,6 +224,7 @@ internal fun AppUpdateDialog(
                     Button(
                         onClick = {
                             if (AppUpdater.canInstallPackages(context)) {
+                                canInstall = true
                                 downloadedApk?.let(::triggerInstall)
                             } else {
                                 AppUpdater.openInstallPermissionSettings(context)
@@ -212,7 +232,7 @@ internal fun AppUpdateDialog(
                         },
                     ) {
                         Text(
-                            if (AppUpdater.canInstallPackages(context)) {
+                            if (canInstall) {
                                 "Install APK"
                             } else {
                                 "Open Settings"

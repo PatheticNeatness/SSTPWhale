@@ -40,11 +40,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -120,7 +118,10 @@ internal class SstpVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return when (intent?.action) {
             ACTION_VPN_CONNECT -> {
-                controller?.kill(false, null)
+                jobReconnect?.cancel()
+                jobReconnect = null
+                controller?.shutdownNow()
+                controller = null
                 jobNotificationTicker?.cancel()
                 VpnTrafficTracker.reset()
 
@@ -144,18 +145,38 @@ internal class SstpVpnService : VpnService() {
             }
 
             else -> {
-                // ensure that reconnection has been completely canceled or done
-                runBlocking { jobReconnect?.cancelAndJoin() }
+                jobReconnect?.cancel()
+                jobReconnect = null
                 jobNotificationTicker?.cancel()
 
-                controller?.disconnect()
+                val activeController = controller
                 controller = null
 
-                close()
+                if (activeController != null) {
+                    activeController.disconnect()
+                } else {
+                    close()
+                }
 
                 START_NOT_STICKY
             }
         }
+    }
+
+    override fun onRevoke() {
+        jobReconnect?.cancel()
+        jobReconnect = null
+        jobNotificationTicker?.cancel()
+
+        val activeController = controller
+        controller = null
+
+        if (activeController != null) {
+            activeController.kill(isReconnectionRequested = false, cleanup = null)
+        } else {
+            close()
+        }
+        super.onRevoke()
     }
 
     internal fun onVpnConnected() {
@@ -193,31 +214,36 @@ internal class SstpVpnService : VpnService() {
             return
         }
 
-        val currentDateTime = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
-        val filename = "log_osc_${currentDateTime}.txt"
+        try {
+            val currentDateTime = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+            val filename = "log_osc_${currentDateTime}.txt"
 
-        val dirURI = DocumentFile.fromTreeUri(this, prefURI)
-        if (dirURI == null) {
-            notifyError("LOG: ERR_NULL_DIRECTORY")
+            val dirURI = DocumentFile.fromTreeUri(this, prefURI)
+            if (dirURI == null || !dirURI.canWrite()) {
+                notifyError("LOG: ERR_NULL_DIRECTORY")
+                logWriter = LogWriter(null)
+                return
+            }
+
+            val fileURI = dirURI.createFile("text/plain", filename)
+            if (fileURI == null) {
+                notifyError("LOG: ERR_NULL_FILE")
+                logWriter = LogWriter(null)
+                return
+            }
+
+            val stream = contentResolver.openOutputStream(fileURI.uri, "wa")
+            if (stream == null) {
+                notifyError("LOG: ERR_NULL_STREAM")
+                logWriter = LogWriter(null)
+                return
+            }
+
+            logWriter = LogWriter(stream)
+        } catch (_: Exception) {
+            notifyError("LOG: ERR_STORAGE_ACCESS")
             logWriter = LogWriter(null)
-            return
         }
-
-        val fileURI = dirURI.createFile("text/plain", filename)
-        if (fileURI == null) {
-            notifyError("LOG: ERR_NULL_FILE")
-            logWriter = LogWriter(null)
-            return
-        }
-
-        val stream = contentResolver.openOutputStream(fileURI.uri, "wa")
-        if (stream == null) {
-            notifyError("LOG: ERR_NULL_STREAM")
-            logWriter = LogWriter(null)
-            return
-        }
-
-        logWriter = LogWriter(stream)
     }
 
     internal fun launchJobReconnect() {
@@ -446,6 +472,8 @@ internal class SstpVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        jobReconnect?.cancel()
+        jobReconnect = null
         jobNotificationTicker?.cancel()
         VpnTrafficTracker.markDisconnected()
 
@@ -453,7 +481,7 @@ internal class SstpVpnService : VpnService() {
         logWriter?.close()
         logWriter = null
 
-        controller?.kill(false, null)
+        controller?.shutdownNow()
         controller = null
 
         scope.cancel()

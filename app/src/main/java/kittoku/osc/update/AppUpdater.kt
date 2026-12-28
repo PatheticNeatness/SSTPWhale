@@ -2,6 +2,7 @@ package kittoku.osc.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -65,11 +66,19 @@ internal enum class InstallLaunchResult {
 internal object AppUpdater {
     private val json = Json { ignoreUnknownKeys = true }
 
+    private fun validateHttpsUrl(rawUrl: String): URL {
+        val parsed = URL(rawUrl)
+        if (!parsed.protocol.equals("https", ignoreCase = true)) {
+            throw SecurityException("Refusing non-HTTPS update URL: ${parsed.protocol}")
+        }
+        return parsed
+    }
+
     suspend fun checkForUpdate(
         currentVersion: String = BuildConfig.VERSION_NAME,
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
-            val connection = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+            val connection = (validateHttpsUrl(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
@@ -104,14 +113,23 @@ internal object AppUpdater {
                     asset.name.endsWith(".apk", ignoreCase = true)
                 }
 
+                val verifiedDownloadUrl = apkAsset?.browserDownloadUrl
+                    ?.trim()
+                    ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+
+                val verifiedReleaseUrl = release.htmlUrl
+                    .trim()
+                    .takeIf { it.startsWith("https://", ignoreCase = true) }
+                    ?: "$GITHUB_REPO_URL/releases"
+
                 UpdateCheckResult.UpdateAvailable(
                     AppUpdateInfo(
                         versionName = remoteVersion,
                         tagName = release.tagName,
                         title = release.name.ifBlank { "SSTPWhale ${release.tagName}" },
                         releaseNotes = release.body.trim(),
-                        releaseUrl = release.htmlUrl.ifBlank { "$GITHUB_REPO_URL/releases" },
-                        apkDownloadUrl = apkAsset?.browserDownloadUrl?.ifBlank { null },
+                        releaseUrl = verifiedReleaseUrl,
+                        apkDownloadUrl = verifiedDownloadUrl,
                         apkFileName = apkAsset?.name?.ifBlank { null },
                         apkSizeBytes = apkAsset?.size ?: 0L,
                     ),
@@ -138,15 +156,31 @@ internal object AppUpdater {
             }
         }
 
-        val safeName = fileName.replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
-        val targetFile = File(updatesDir, safeName)
+        val cleanedName = fileName
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+            .trimStart('.')
+            .ifBlank { "SSTPWhale-update.apk" }
+        val safeName = if (cleanedName.endsWith(".apk", ignoreCase = true)) {
+            cleanedName
+        } else {
+            "$cleanedName.apk"
+        }
 
-        var currentUrl = downloadUrl
+        val targetFile = File(updatesDir, safeName)
+        val canonicalDir = updatesDir.canonicalPath
+        val canonicalTarget = targetFile.canonicalPath
+        if (!canonicalTarget.startsWith(canonicalDir + File.separator)) {
+            throw SecurityException("Invalid update destination path")
+        }
+
+        var currentUrl = validateHttpsUrl(downloadUrl)
         var redirects = 0
         var connection: HttpURLConnection
 
         while (true) {
-            connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+            connection = (currentUrl.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 15_000
                 readTimeout = 30_000
@@ -159,7 +193,8 @@ internal object AppUpdater {
                 if (next.isNullOrBlank()) {
                     throw IllegalStateException("Redirect without Location header")
                 }
-                currentUrl = next
+                val resolved = URL(currentUrl, next)
+                currentUrl = validateHttpsUrl(resolved.toString())
                 redirects += 1
             } else {
                 break
@@ -191,8 +226,33 @@ internal object AppUpdater {
                     output.flush()
                 }
             }
+
+            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getPackageArchiveInfo(
+                    targetFile.absolutePath,
+                    PackageManager.PackageInfoFlags.of(0),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getPackageArchiveInfo(targetFile.absolutePath, 0)
+            }
+            if (archiveInfo == null) {
+                targetFile.delete()
+                throw IllegalStateException("Downloaded file is not a valid Android APK")
+            }
+
+            // Allow updating release -> release or installing release from debug (same base package)
+            val expectedBasePkg = context.packageName.removeSuffix(".debug")
+            if (archiveInfo.packageName != context.packageName && archiveInfo.packageName != expectedBasePkg) {
+                targetFile.delete()
+                throw SecurityException("APK package mismatch: ${archiveInfo.packageName}")
+            }
+
             onProgress(1f)
             targetFile
+        } catch (e: Throwable) {
+            targetFile.delete()
+            throw e
         } finally {
             connection.disconnect()
         }

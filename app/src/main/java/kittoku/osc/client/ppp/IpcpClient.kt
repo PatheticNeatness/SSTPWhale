@@ -7,6 +7,7 @@ import kittoku.osc.Where
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.preference.accessor.getStringPrefValue
+import kittoku.osc.preference.parseIpv4Bytes
 import kittoku.osc.unit.ppp.IpcpConfigureAck
 import kittoku.osc.unit.ppp.IpcpConfigureFrame
 import kittoku.osc.unit.ppp.IpcpConfigureReject
@@ -15,14 +16,13 @@ import kittoku.osc.unit.ppp.option.IpcpAddressOption
 import kittoku.osc.unit.ppp.option.IpcpOptionPack
 import kittoku.osc.unit.ppp.option.OPTION_TYPE_IPCP_DNS
 import kittoku.osc.unit.ppp.option.OPTION_TYPE_IPCP_IP
-import java.net.Inet4Address
 
 
 internal class IpcpClient(bridge: SharedBridge) : ConfigClient<IpcpConfigureFrame>(Where.IPCP, bridge) {
     private val isDNSRequested = getBooleanPrefValue(OscPrefKey.DNS_DO_REQUEST_ADDRESS, bridge.prefs)
     private var isDNSRejected = false
     private val requestedAddress = if (getBooleanPrefValue(OscPrefKey.PPP_DO_REQUEST_STATIC_IPv4_ADDRESS, bridge.prefs)) {
-        Inet4Address.getByName(getStringPrefValue(OscPrefKey.PPP_STATIC_IPv4_ADDRESS, bridge.prefs)).address
+        parseIpv4Bytes(getStringPrefValue(OscPrefKey.PPP_STATIC_IPv4_ADDRESS, bridge.prefs))
     } else {
         null
     }
