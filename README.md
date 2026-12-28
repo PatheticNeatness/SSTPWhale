@@ -32,6 +32,11 @@
   - Multi-IP DNS resolution with IPv4-first fallback, explicit SNI for domain hostnames, dynamic `SSLEngine` buffer sizing, and full `NEED_TASK`/`FINISHED` handshake handling.
 - **Built-In Live Session Log Viewer**
   - Live monospace log preview card on **Home** and full-screen **Session Log** viewer with search, **Errors only**, **Auto-scroll**, **Copy**, and **Clear**—no external folder required (optional `.txt` file export still supported).
+- **Persistent Status Notification & Silent Alerts**
+  - Ongoing foreground notification displays live connection status (`Connecting…` / `Connected • host`), live download/upload speeds (`↓` / `↑`), transferred totals, a running session timer, and a quick **Disconnect** action.
+  - Connection error and reconnect notifications are completely silent and automatically dismiss once the tunnel reconnects.
+- **Built-In GitHub Auto-Updater**
+  - Checks [GitHub Releases](https://github.com/PatheticNeatness/SSTPWhale/releases) automatically on startup and on demand under **Settings → Updates & Project**, with in-app APK download progress and one-tap install.
 - **Full SSTP Feature Parity**
   - SoftEther / VPN Azure / MikroTik / Windows RRAS SSTP support, PAP / MS-CHAPv2 / EAP-MSCHAPv2, HTTP Proxy, Custom SNI, Custom CA certificates, Cipher Suite picker with search, Split Tunneling (Allowed/Disallowed Apps with search), Auto-Reconnect, Quick Settings Tile, and JSON Profile Import/Export.
 

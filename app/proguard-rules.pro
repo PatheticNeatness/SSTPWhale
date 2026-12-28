@@ -18,6 +18,15 @@
 }
 -keep class kittoku.osc.preference.Profile { *; }
 
+-keep,includedescriptorclasses class kittoku.osc.update.**$$serializer { *; }
+-keepclassmembers class kittoku.osc.update.** {
+    *** Companion;
+}
+-keepclasseswithmembers class kittoku.osc.update.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep class kittoku.osc.update.** { *; }
+
 # Keep Android entry points
 -keep class kittoku.osc.activity.** { *; }
 -keep class kittoku.osc.service.** { *; }

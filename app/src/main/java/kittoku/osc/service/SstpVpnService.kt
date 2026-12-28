@@ -9,21 +9,27 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.TileService
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.preference.PreferenceManager
 import kittoku.osc.R
 import kittoku.osc.SharedBridge
+import kittoku.osc.activity.MainActivity
 import kittoku.osc.control.Controller
 import kittoku.osc.control.LogWriter
+import kittoku.osc.control.VpnTrafficStats
+import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.preference.accessor.getBooleanPrefValue
 import kittoku.osc.preference.accessor.getIntPrefValue
+import kittoku.osc.preference.accessor.getStringPrefValue
 import kittoku.osc.preference.accessor.getURIPrefValue
 import kittoku.osc.preference.accessor.resetReconnectionLife
 import kittoku.osc.preference.accessor.setBooleanPrefValue
@@ -36,6 +42,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.text.SimpleDateFormat
@@ -46,10 +53,18 @@ import java.util.Locale
 internal const val ACTION_VPN_CONNECT = "kittoku.osc.connect"
 internal const val ACTION_VPN_DISCONNECT = "kittoku.osc.disconnect"
 
-internal const val NOTIFICATION_ERROR_CHANNEL = "ERROR"
-internal const val NOTIFICATION_RECONNECT_CHANNEL = "RECONNECT"
-internal const val NOTIFICATION_DISCONNECT_CHANNEL = "DISCONNECT"
-internal const val NOTIFICATION_CERTIFICATE_CHANNEL = "CERTIFICATE"
+// Silent channel IDs (replacing older default-importance noisy channels)
+internal const val NOTIFICATION_ERROR_CHANNEL = "ERROR_SILENT"
+internal const val NOTIFICATION_RECONNECT_CHANNEL = "RECONNECT_SILENT"
+internal const val NOTIFICATION_DISCONNECT_CHANNEL = "STATUS_SILENT"
+internal const val NOTIFICATION_CERTIFICATE_CHANNEL = "CERTIFICATE_SILENT"
+
+private val LEGACY_NOISY_CHANNELS = arrayOf(
+    "ERROR",
+    "RECONNECT",
+    "DISCONNECT",
+    "CERTIFICATE",
+)
 
 internal const val NOTIFICATION_ERROR_ID = 1
 internal const val NOTIFICATION_RECONNECT_ID = 2
@@ -64,9 +79,10 @@ internal class SstpVpnService : VpnService() {
     internal lateinit var scope: CoroutineScope
 
     internal var logWriter: LogWriter? = null
-    private var controller: Controller?  = null
+    private var controller: Controller? = null
 
     private var jobReconnect: Job? = null
+    private var jobNotificationTicker: Job? = null
 
     private fun setRootState(state: Boolean) {
         setBooleanPrefValue(state, OscPrefKey.ROOT_STATE, prefs)
@@ -74,7 +90,8 @@ internal class SstpVpnService : VpnService() {
 
     private fun requestTileListening() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            TileService.requestListeningState(this,
+            TileService.requestListeningState(
+                this,
                 ComponentName(this, SstpTileService::class.java)
             )
         }
@@ -82,6 +99,7 @@ internal class SstpVpnService : VpnService() {
 
     override fun onCreate() {
         notificationManager = NotificationManagerCompat.from(this)
+        ensureNotificationChannels()
 
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
 
@@ -103,6 +121,12 @@ internal class SstpVpnService : VpnService() {
         return when (intent?.action) {
             ACTION_VPN_CONNECT -> {
                 controller?.kill(false, null)
+                jobNotificationTicker?.cancel()
+                VpnTrafficTracker.reset()
+
+                // Clear any previous error/reconnect banners when user starts a fresh attempt
+                cancelNotification(NOTIFICATION_ERROR_ID)
+                cancelNotification(NOTIFICATION_RECONNECT_ID)
 
                 beForegrounded()
                 resetReconnectionLife(prefs)
@@ -122,6 +146,7 @@ internal class SstpVpnService : VpnService() {
             else -> {
                 // ensure that reconnection has been completely canceled or done
                 runBlocking { jobReconnect?.cancelAndJoin() }
+                jobNotificationTicker?.cancel()
 
                 controller?.disconnect()
                 controller = null
@@ -129,6 +154,27 @@ internal class SstpVpnService : VpnService() {
                 close()
 
                 START_NOT_STICKY
+            }
+        }
+    }
+
+    internal fun onVpnConnected() {
+        // Automatically dismiss any prior connection error & reconnect notifications once connected
+        cancelNotification(NOTIFICATION_ERROR_ID)
+        cancelNotification(NOTIFICATION_RECONNECT_ID)
+
+        VpnTrafficTracker.markConnected()
+        val initial = VpnTrafficTracker.sample()
+        tryNotify(buildConnectedNotification(initial), NOTIFICATION_DISCONNECT_ID)
+
+        jobNotificationTicker?.cancel()
+        jobNotificationTicker = scope.launch {
+            while (isActive) {
+                delay(1_000L)
+                val stats = VpnTrafficTracker.sample()
+                if (stats.isConnected) {
+                    tryNotify(buildConnectedNotification(stats), NOTIFICATION_DISCONNECT_ID)
+                }
             }
         }
     }
@@ -175,6 +221,9 @@ internal class SstpVpnService : VpnService() {
     }
 
     internal fun launchJobReconnect() {
+        jobNotificationTicker?.cancel()
+        VpnTrafficTracker.markDisconnected()
+
         jobReconnect = scope.launch {
             try {
                 getIntPrefValue(OscPrefKey.RECONNECTION_LIFE, prefs).also {
@@ -183,57 +232,189 @@ internal class SstpVpnService : VpnService() {
 
                     val message = "Reconnection will be tried (LIFE = $life)"
                     notifyMessage(message, NOTIFICATION_RECONNECT_ID, NOTIFICATION_RECONNECT_CHANNEL)
+                    tryNotify(
+                        buildStatusNotification(
+                            title = "Reconnecting…",
+                            text = "Retrying ${currentHostnameLabel()} ($life remaining)",
+                        ),
+                        NOTIFICATION_DISCONNECT_ID,
+                    )
                     logWriter?.report(message)
                 }
 
                 delay(getIntPrefValue(OscPrefKey.RECONNECTION_INTERVAL, prefs) * 1000L)
 
+                tryNotify(
+                    buildStatusNotification(
+                        title = "Connecting…",
+                        text = "Negotiating SSTP tunnel to ${currentHostnameLabel()}",
+                    ),
+                    NOTIFICATION_DISCONNECT_ID,
+                )
                 initializeClient()
-            } catch (_: CancellationException) { }
-            finally {
+            } catch (_: CancellationException) {
+            } finally {
                 cancelNotification(NOTIFICATION_RECONNECT_ID)
             }
         }
     }
 
-    private fun beForegrounded() {
+    private fun ensureNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            arrayOf(
-                NOTIFICATION_ERROR_CHANNEL,
-                NOTIFICATION_RECONNECT_CHANNEL,
-                NOTIFICATION_DISCONNECT_CHANNEL,
-                NOTIFICATION_CERTIFICATE_CHANNEL,
-            ).map {
-                NotificationChannel(it, it, NotificationManager.IMPORTANCE_DEFAULT)
-            }.also {
-                notificationManager.createNotificationChannels(it)
+            LEGACY_NOISY_CHANNELS.forEach { legacyId ->
+                notificationManager.deleteNotificationChannel(legacyId)
             }
-        }
 
-        val pendingIntent = PendingIntent.getService(
+            val channels = listOf(
+                NotificationChannel(
+                    NOTIFICATION_DISCONNECT_CHANNEL,
+                    "VPN Connection Status",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Ongoing VPN status and live transfer speeds"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+                NotificationChannel(
+                    NOTIFICATION_ERROR_CHANNEL,
+                    "Connection Errors",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Silent connection error alerts"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+                NotificationChannel(
+                    NOTIFICATION_RECONNECT_CHANNEL,
+                    "Reconnection Status",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Silent auto-reconnection updates"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+                NotificationChannel(
+                    NOTIFICATION_CERTIFICATE_CHANNEL,
+                    "Untrusted Certificates",
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = "Download untrusted server certificates"
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+            )
+            notificationManager.createNotificationChannels(channels)
+        }
+    }
+
+    private fun currentHostnameLabel(): String {
+        val host = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs).trim()
+        return host.ifEmpty { getString(R.string.app_name) }
+    }
+
+    private fun createOpenAppIntent(): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            this,
+            100,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun createDisconnectIntent(): PendingIntent {
+        return PendingIntent.getService(
             this,
             0,
             Intent(this, SstpVpnService::class.java).setAction(ACTION_VPN_DISCONNECT),
-            PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    private fun buildStatusNotification(
+        title: String,
+        text: String,
+        subText: String? = null,
+        connectedSinceMs: Long = 0L,
+    ): Notification {
+        return NotificationCompat.Builder(this, NOTIFICATION_DISCONNECT_CHANNEL).apply {
+            setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
+            setContentTitle(title)
+            setContentText(text)
+            if (subText != null) {
+                setSubText(subText)
+            }
+            if (connectedSinceMs > 0L) {
+                setWhen(connectedSinceMs)
+                setShowWhen(true)
+                setUsesChronometer(true)
+            } else {
+                setShowWhen(false)
+            }
+            setOngoing(true)
+            setAutoCancel(false)
+            setOnlyAlertOnce(true)
+            setSilent(true)
+            setPriority(NotificationCompat.PRIORITY_LOW)
+            setCategory(NotificationCompat.CATEGORY_SERVICE)
+            setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            setContentIntent(createOpenAppIntent())
+            addAction(R.drawable.ic_baseline_close_24, "Disconnect", createDisconnectIntent())
+        }.build()
+    }
+
+    private fun buildConnectedNotification(stats: VpnTrafficStats): Notification {
+        val downSpeed = VpnTrafficTracker.formatRate(stats.rxBytesPerSec)
+        val upSpeed = VpnTrafficTracker.formatRate(stats.txBytesPerSec)
+        val totalDown = VpnTrafficTracker.formatBytes(stats.totalRxBytes)
+        val totalUp = VpnTrafficTracker.formatBytes(stats.totalTxBytes)
+
+        return buildStatusNotification(
+            title = "Connected • ${currentHostnameLabel()}",
+            text = "↓ $downSpeed  ↑ $upSpeed  •  Total ↓ $totalDown  ↑ $totalUp",
+            subText = "Connected",
+            connectedSinceMs = stats.connectedSinceWallMs,
+        )
+    }
+
+    private fun beForegrounded() {
+        ensureNotificationChannels()
+
+        val notification = buildStatusNotification(
+            title = "Connecting…",
+            text = "Establishing SSTP tunnel to ${currentHostnameLabel()}",
         )
 
-        val builder = NotificationCompat.Builder(this, NOTIFICATION_DISCONNECT_CHANNEL).also {
-            it.priority = NotificationCompat.PRIORITY_DEFAULT
-            it.setOngoing(true)
-            it.setAutoCancel(true)
-            it.setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
-            it.addAction(R.drawable.ic_baseline_close_24, "DISCONNECT", pendingIntent)
+        val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
         }
-
-        startForeground(NOTIFICATION_DISCONNECT_ID, builder.build())
+        ServiceCompat.startForeground(this, NOTIFICATION_DISCONNECT_ID, notification, foregroundType)
     }
 
     internal fun notifyMessage(message: String, id: Int, channel: String) {
+        val title = when (channel) {
+            NOTIFICATION_ERROR_CHANNEL -> "Connection Error"
+            NOTIFICATION_RECONNECT_CHANNEL -> "Reconnecting"
+            else -> getString(R.string.app_name)
+        }
         NotificationCompat.Builder(this, channel).also {
             it.setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
+            it.setContentTitle(title)
             it.setContentText(message)
-            it.priority = NotificationCompat.PRIORITY_DEFAULT
+            it.setPriority(NotificationCompat.PRIORITY_LOW)
+            it.setSilent(true)
+            it.setOnlyAlertOnce(true)
             it.setAutoCancel(true)
+            it.setContentIntent(createOpenAppIntent())
 
             tryNotify(it.build(), id)
         }
@@ -258,11 +439,16 @@ internal class SstpVpnService : VpnService() {
     }
 
     internal fun close() {
-        stopForeground(true)
+        jobNotificationTicker?.cancel()
+        VpnTrafficTracker.markDisconnected()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        jobNotificationTicker?.cancel()
+        VpnTrafficTracker.markDisconnected()
+
         logWriter?.write("Terminate VPN connection")
         logWriter?.close()
         logWriter = null

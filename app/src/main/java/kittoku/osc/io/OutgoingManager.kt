@@ -4,6 +4,7 @@ import kittoku.osc.ControlMessage
 import kittoku.osc.Result
 import kittoku.osc.SharedBridge
 import kittoku.osc.Where
+import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.unit.ppp.PPP_HDLC_HEADER
 import kittoku.osc.unit.ppp.PPP_PROTOCOL_IP
 import kittoku.osc.unit.ppp.PPP_PROTOCOL_IPv6
@@ -104,11 +105,13 @@ internal class OutgoingManager(private val bridge: SharedBridge) {
             )
         }
 
+        val payloadSize = packet.remaining()
         mainBuffer.putShort(SSTP_PACKET_TYPE_DATA)
-        mainBuffer.putShort((packet.remaining() + PREFIX_SIZE).toShort())
+        mainBuffer.putShort((payloadSize + PREFIX_SIZE).toShort())
         mainBuffer.putShort(PPP_HDLC_HEADER)
         mainBuffer.putShort(protocol)
         mainBuffer.put(packet)
+        VpnTrafficTracker.recordTx(payloadSize)
 
         return true
     }

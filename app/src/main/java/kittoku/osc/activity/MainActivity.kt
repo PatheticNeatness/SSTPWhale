@@ -89,6 +89,7 @@ import kittoku.osc.preference.serializeProfile
 import kittoku.osc.service.ACTION_VPN_CONNECT
 import kittoku.osc.service.ACTION_VPN_DISCONNECT
 import kittoku.osc.service.SstpVpnService
+import kittoku.osc.ui.components.AppUpdateDialog
 import kittoku.osc.ui.components.ConfirmActionDialog
 import kittoku.osc.ui.components.SaveProfileDialog
 import kittoku.osc.ui.screen.HomeScreen
@@ -96,6 +97,10 @@ import kittoku.osc.ui.screen.ProfilesScreen
 import kittoku.osc.ui.screen.SettingsScreen
 import kittoku.osc.ui.state.rememberOscPreferenceStore
 import kittoku.osc.ui.theme.OpenSstpTheme
+import kittoku.osc.update.AppUpdateInfo
+import kittoku.osc.update.AppUpdater
+import kittoku.osc.update.GITHUB_REPO_URL
+import kittoku.osc.update.UpdateCheckResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -248,16 +253,18 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onOpenProjectPage = {
-                        val intent = Intent(
-                            Intent.ACTION_VIEW,
-                            "https://github.com/kittoku/Open-SSTP-Client".toUri(),
-                        )
-                        if (intent.resolveActivity(packageManager) != null) {
-                            startActivity(intent)
-                        }
+                        openExternalUrl(GITHUB_REPO_URL)
                     },
+                    onOpenExternalUrl = ::openExternalUrl,
                 )
             }
+        }
+    }
+
+    private fun openExternalUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri())
+        if (intent.resolveActivity(packageManager) != null) {
+            startActivity(intent)
         }
     }
 
@@ -300,6 +307,7 @@ private fun MainAppContent(
     onOpenAppsSelector: () -> Unit,
     onOpenLogViewer: () -> Unit,
     onOpenProjectPage: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
 ) {
     val store = rememberOscPreferenceStore(prefs)
     val state = store.uiState
@@ -311,6 +319,9 @@ private fun MainAppContent(
     var showSaveDialog by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showReloadDialog by remember { mutableStateOf(false) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
+    var isCheckingUpdate by remember { mutableStateOf(false) }
 
     val homeListState = rememberLazyListState()
     val profilesListState = rememberLazyListState()
@@ -331,6 +342,16 @@ private fun MainAppContent(
         } else {
             delay(180L)
             isFloatingBarVisible = true
+        }
+    }
+
+    // Silent background update check on launch
+    LaunchedEffect(Unit) {
+        when (val result = AppUpdater.checkForUpdate()) {
+            is UpdateCheckResult.UpdateAvailable -> {
+                availableUpdate = result.info
+            }
+            else -> Unit
         }
     }
 
@@ -465,6 +486,8 @@ private fun MainAppContent(
                             state = state,
                             onToggleConnection = onToggleConnection,
                             onUpdateString = { key, value -> store.setString(key, value) },
+                            availableUpdate = availableUpdate,
+                            onOpenUpdateDialog = { showUpdateDialog = true },
                             onOpenLogViewer = onOpenLogViewer,
                             onShowMessage = ::showMessage,
                             contentPadding = innerPadding,
@@ -506,6 +529,28 @@ private fun MainAppContent(
                             onPickLogDir = onPickLogDir,
                             onOpenLogViewer = onOpenLogViewer,
                             onOpenAppsSelector = onOpenAppsSelector,
+                            availableUpdate = availableUpdate,
+                            isCheckingUpdate = isCheckingUpdate,
+                            onCheckForUpdates = {
+                                if (isCheckingUpdate) return@SettingsScreen
+                                isCheckingUpdate = true
+                                coroutineScope.launch {
+                                    when (val result = AppUpdater.checkForUpdate()) {
+                                        is UpdateCheckResult.UpdateAvailable -> {
+                                            availableUpdate = result.info
+                                            showUpdateDialog = true
+                                        }
+                                        is UpdateCheckResult.UpToDate -> {
+                                            availableUpdate = null
+                                            showMessage("SSTPWhale v${result.currentVersion} is up to date")
+                                        }
+                                        is UpdateCheckResult.Error -> {
+                                            showMessage("Update check failed: ${result.message}")
+                                        }
+                                    }
+                                    isCheckingUpdate = false
+                                }
+                            },
                             onOpenProjectPage = onOpenProjectPage,
                             onRequestReloadDefaults = { showReloadDialog = true },
                             contentPadding = innerPadding,
@@ -593,6 +638,19 @@ private fun MainAppContent(
                 showMessage("Defaults reloaded")
             },
         )
+    }
+
+    if (showUpdateDialog) {
+        availableUpdate?.let { updateInfo ->
+            AppUpdateDialog(
+                update = updateInfo,
+                onDismiss = { showUpdateDialog = false },
+                onOpenReleasePage = { url ->
+                    showUpdateDialog = false
+                    onOpenExternalUrl(url)
+                },
+            )
+        }
     }
 }
 

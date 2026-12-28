@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kittoku.osc.BuildConfig
 import kittoku.osc.MAX_MRU
 import kittoku.osc.MAX_MTU
 import kittoku.osc.MIN_MRU
@@ -55,6 +57,7 @@ import kittoku.osc.ui.components.SegmentedSwitchItem
 import kittoku.osc.ui.components.SingleSelectDialog
 import kittoku.osc.ui.components.TextSettingDialog
 import kittoku.osc.ui.state.OscUiState
+import kittoku.osc.update.AppUpdateInfo
 import javax.net.ssl.SSLContext
 
 private sealed interface SettingDialogState {
@@ -90,6 +93,9 @@ internal fun SettingsScreen(
     onPickLogDir: () -> Unit,
     onOpenLogViewer: () -> Unit = {},
     onOpenAppsSelector: () -> Unit,
+    availableUpdate: AppUpdateInfo? = null,
+    isCheckingUpdate: Boolean = false,
+    onCheckForUpdates: () -> Unit = {},
     onOpenProjectPage: () -> Unit,
     onRequestReloadDefaults: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -568,21 +574,34 @@ internal fun SettingsScreen(
         item(key = "section_about") {
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 ExpressiveSectionHeader(
-                    title = "Project & Maintenance",
+                    title = "Updates & Project",
                     icon = Icons.Rounded.Info,
                 )
                 Spacer(Modifier.height(2.dp))
                 SegmentedActionItem(
                     index = 0,
-                    count = 2,
-                    title = "SSTPWhale Source Project",
-                    summary = "Based on github.com/kittoku/Open-SSTP-Client",
+                    count = 3,
+                    title = "Check for Updates",
+                    summary = when {
+                        isCheckingUpdate -> "Checking GitHub releases…"
+                        availableUpdate != null -> "Update available: v${availableUpdate.versionName} (current v${BuildConfig.VERSION_NAME})"
+                        else -> "Current version: v${BuildConfig.VERSION_NAME}"
+                    },
+                    leadingIcon = Icons.Rounded.SystemUpdate,
+                    enabled = !isCheckingUpdate,
+                    onClick = onCheckForUpdates,
+                )
+                SegmentedActionItem(
+                    index = 1,
+                    count = 3,
+                    title = "SSTPWhale GitHub Repository",
+                    summary = "github.com/PatheticNeatness/SSTPWhale",
                     leadingIcon = Icons.Rounded.Code,
                     onClick = onOpenProjectPage,
                 )
                 SegmentedActionItem(
-                    index = 1,
-                    count = 2,
+                    index = 2,
+                    count = 3,
                     title = "Reload Default Settings",
                     summary = "Reset active configuration values back to factory defaults",
                     leadingIcon = Icons.Rounded.RestartAlt,

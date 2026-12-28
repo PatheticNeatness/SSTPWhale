@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -76,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import kittoku.osc.DEFAULT_MTU
 import kittoku.osc.control.SessionLogEntry
 import kittoku.osc.control.SessionLogStore
+import kittoku.osc.control.VpnTrafficStats
+import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.ui.components.ExpressiveSectionHeader
 import kittoku.osc.ui.components.SegmentedActionItem
@@ -84,6 +87,7 @@ import kittoku.osc.ui.state.OscUiState
 import kittoku.osc.ui.state.VpnConnectionPhase
 import kittoku.osc.ui.state.VpnSessionDetails
 import kittoku.osc.ui.theme.MonoTechnicalStyle
+import kittoku.osc.update.AppUpdateInfo
 
 private enum class HomeCredentialDialog {
     HOSTNAME,
@@ -97,6 +101,8 @@ internal fun HomeScreen(
     state: OscUiState,
     onToggleConnection: (Boolean) -> Unit,
     onUpdateString: (OscPrefKey, String) -> Unit,
+    availableUpdate: AppUpdateInfo? = null,
+    onOpenUpdateDialog: () -> Unit = {},
     onOpenLogViewer: () -> Unit = {},
     onShowMessage: (String) -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -104,6 +110,7 @@ internal fun HomeScreen(
 ) {
     var activeDialog by remember { mutableStateOf<HomeCredentialDialog?>(null) }
     val logEntries by SessionLogStore.entries.collectAsState()
+    val trafficStats by VpnTrafficTracker.stats.collectAsState()
     val context = LocalContext.current
 
     LazyColumn(
@@ -117,9 +124,19 @@ internal fun HomeScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        if (availableUpdate != null) {
+            item(key = "update_available_banner") {
+                UpdateAvailableBanner(
+                    update = availableUpdate,
+                    onClick = onOpenUpdateDialog,
+                )
+            }
+        }
+
         item(key = "hero_connection_card") {
             VpnHeroCard(
                 state = state,
+                trafficStats = trafficStats,
                 onToggleConnection = onToggleConnection,
             )
         }
@@ -265,10 +282,48 @@ internal fun HomeScreen(
     }
 }
 
+@Composable
+private fun UpdateAvailableBanner(
+    update: AppUpdateInfo,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SystemUpdate,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "SSTPWhale v${update.versionName} available",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = "Tap to view release notes and update",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VpnHeroCard(
     state: OscUiState,
+    trafficStats: VpnTrafficStats,
     onToggleConnection: (Boolean) -> Unit,
 ) {
     val phase = state.connectionPhase
@@ -404,6 +459,30 @@ private fun VpnHeroCard(
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.5f),
                 )
+            }
+
+            AnimatedVisibility(
+                visible = phase == VpnConnectionPhase.CONNECTED,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    TrafficStatChip(
+                        label = "Download",
+                        rate = "↓ ${VpnTrafficTracker.formatRate(trafficStats.rxBytesPerSec)}",
+                        total = VpnTrafficTracker.formatBytes(trafficStats.totalRxBytes),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TrafficStatChip(
+                        label = "Upload",
+                        rate = "↑ ${VpnTrafficTracker.formatRate(trafficStats.txBytesPerSec)}",
+                        total = VpnTrafficTracker.formatBytes(trafficStats.totalTxBytes),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             ToggleButton(
@@ -710,6 +789,43 @@ private fun ReadinessSummaryCard(state: OscUiState) {
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TrafficStatChip(
+    label: String,
+    rate: String,
+    total: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.medium,
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+            )
+            Text(
+                text = rate,
+                style = MonoTechnicalStyle,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = "Total $total",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+            )
         }
     }
 }

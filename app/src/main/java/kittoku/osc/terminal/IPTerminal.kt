@@ -5,6 +5,7 @@ import kittoku.osc.ControlMessage
 import kittoku.osc.Result
 import kittoku.osc.SharedBridge
 import kittoku.osc.Where
+import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.extension.toHexByteArray
 import kittoku.osc.io.TcpMssClamper
 import kittoku.osc.preference.LIST_TYPE_ALLOWED
@@ -162,6 +163,7 @@ internal class IPTerminal(private val bridge: SharedBridge) {
             TcpMssClamper.clampIfNeeded(buffer.array(), start, size, bridge.PPP_MTU)
         }
         outputStream?.write(buffer.array(), start, size)
+        VpnTrafficTracker.recordRx(size)
     }
 
     internal fun readPacket(buffer: ByteBuffer) {
