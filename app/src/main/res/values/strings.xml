@@ -1,3 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">SSTPWhale</string>
+
+    <!-- Navigation & Common -->
+    <string name="nav_home">Home</string>
+    <string name="nav_profiles">Profiles</string>
+    <string name="nav_settings">Settings</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_back_to_settings">Back to Settings</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_clear_search">Clear search</string>
+    <string name="cd_clear_filter">Clear filter</string>
+    <string name="cd_show_password">Show password</string>
+    <string name="cd_hide_password">Hide password</string>
+
+    <string name="action_save">Save</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_proceed">Proceed</string>
+    <string name="action_reload">Reload</string>
+    <string name="action_load">Load</string>
+    <string name="action_later">Later</string>
+    <string name="action_github">GitHub</string>
+    <string name="action_select_shown">Select shown</string>
+    <string name="action_clear_shown">Clear shown</string>
+    <string name="hint_filter_items">Filter items…</string>
+    <string name="label_selected_of_total">%1$d of %2$d selected</string>
+
+    <!-- Language -->
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_russian">Русский</string>
+    <string name="setting_language_title">Language</string>
+    <string name="dialog_language_title">App Language</string>
+
+    <!-- Top bar menu & main dialogs -->
+    <string name="menu_save_profile">Save Profile</string>
+    <string name="menu_import_profile">Import Profile</string>
+    <string name="menu_export_profile">Export Profile</string>
+    <string name="menu_reload_defaults">Reload Defaults</string>
+
+    <string name="dialog_save_profile_title">Save Profile</string>
+    <string name="dialog_save_profile_message">Enter a profile name. If left blank, the current hostname will be used. Existing profiles with the same name will be overwritten.</string>
+    <string name="dialog_save_profile_label">Profile Name</string>
+    <string name="dialog_save_profile_placeholder">My SSTPWhale Profile</string>
+
+    <string name="dialog_export_title">Export Profile</string>
+    <string name="dialog_export_message">Password will also be exported as plain text. If you don\'t want that, clear Password before exporting.</string>
+
+    <string name="dialog_reload_title">Reload Defaults</string>
+    <string name="dialog_reload_message">Are you sure you want to reload all active settings back to their default values?</string>
+
+    <!-- Snackbars & toasts -->
+    <string name="msg_profile_imported">Profile imported</string>
+    <string name="msg_import_failed_invalid">Import failed: invalid profile file</string>
+    <string name="msg_import_failed_read">Import failed: unable to read file</string>
+    <string name="msg_profile_exported">Profile exported</string>
+    <string name="msg_export_failed_write">Export failed: unable to write file</string>
+    <string name="msg_cert_dir_updated">Certificate directory updated</string>
+    <string name="msg_cert_dir_cleared">Certificate directory cleared</string>
+    <string name="msg_log_dir_updated">Log directory updated</string>
+    <string name="msg_log_dir_cleared">Log directory cleared</string>
+    <string name="msg_invalid_setting">Invalid setting: %1$s</string>
+    <string name="msg_loaded_profile">Loaded \"%1$s\"</string>
+    <string name="msg_invalid_profile">Invalid profile</string>
+    <string name="msg_deleted_profile">Deleted \"%1$s\"</string>
+    <string name="msg_saved_profile">Saved profile \"%1$s\"</string>
+    <string name="msg_defaults_reloaded">Defaults reloaded</string>
+    <string name="msg_up_to_date">SSTPWhale v%1$s is up to date</string>
+    <string name="msg_update_check_failed">Update check failed: %1$s</string>
+    <string name="msg_cert_saved">Certificate saved</string>
+    <string name="msg_cert_save_failed">Failed to save certificate</string>
+    <string name="msg_profile_loaded_toast">Profile loaded</string>
+    <string name="msg_profile_deleted_toast">Profile deleted</string>
+    <string name="msg_log_copied">Log copied to clipboard</string>
+    <string name="msg_log_copied_lines">Copied %1$d log line(s)</string>
+    <string name="msg_log_cleared">Log cleared</string>
+
+    <!-- Home Screen -->
+    <string name="home_update_available">SSTPWhale v%1$s available</string>
+    <string name="home_update_subtitle">Tap to view release notes and update</string>
+    <string name="home_status_connected">Tunnel Active</string>
+    <string name="home_status_connecting">Connecting…</string>
+    <string name="home_status_disconnected">Disconnected</string>
+    <string name="home_enter_hostname">Enter a server hostname to begin</string>
+    <string name="home_download">Download</string>
+    <string name="home_upload">Upload</string>
+    <string name="home_total">Total %1$s</string>
+    <string name="home_btn_disconnect">Disconnect VPN</string>
+    <string name="home_btn_cancel">Cancel Connection</string>
+    <string name="home_btn_connect">Connect VPN</string>
+
+    <string name="home_credentials_title">Server Credentials</string>
+    <string name="home_credentials_subtitle">SSTP endpoint and account authentication</string>
+    <string name="home_hostname">Hostname</string>
+    <string name="home_hostname_not_configured">Not configured</string>
+    <string name="home_username">Username</string>
+    <string name="home_password">Password</string>
+    <string name="value_not_entered">Not entered</string>
+
+    <string name="home_session_active">Active Session</string>
+    <string name="home_session_handshake">Tunnel Handshake</string>
+    <string name="home_session_overview">Session Overview</string>
+    <string name="home_session_active_subtitle">Live SSL/TLS, IP, DNS and routing parameters</string>
+    <string name="home_session_handshake_subtitle">Negotiating SSTP and PPP layers</string>
+    <string name="home_session_overview_subtitle">Current profile readiness summary</string>
+    <string name="home_no_connection">No Connection Established</string>
+    <string name="home_telemetry_ssl">SSL / TLS Parameters</string>
+    <string name="home_telemetry_ip">Assigned IP Address</string>
+    <string name="home_telemetry_dns">DNS Server Address</string>
+    <string name="home_telemetry_routing">Routing</string>
+    <string name="home_connecting_to">Establishing SSTP over HTTPS tunnel to %1$s:%2$d…</string>
+    <string name="home_readiness_intro">No active connection. Active parameters for next session:</string>
+    <string name="home_pill_port">Port %1$d</string>
+    <string name="home_pill_ssl">SSL %1$s</string>
+    <string name="home_pill_ssl_timeout">SSL Timeout %1$ds</string>
+    <string name="home_pill_no_ip">No IP</string>
+    <string name="home_pill_mtu">MTU %1$d</string>
+    <string name="home_pill_mtu_mss">MTU %1$d • TCP MSS</string>
+    <string name="home_pill_proxy">HTTP Proxy</string>
+    <string name="home_pill_proxy_endpoint">Proxy: %1$s:%2$d</string>
+    <string name="home_pill_allowed_apps">%1$d Allowed Apps</string>
+    <string name="home_pill_disallowed_apps">%1$d Disallowed Apps</string>
+    <string name="home_pill_reconnect">Auto-Reconnect (%1$d×)</string>
+
+    <string name="home_log_title">Connection Log</string>
+    <string name="home_log_empty_subtitle">Live diagnostics will appear here when connecting</string>
+    <string name="home_log_count_subtitle">%1$d recorded event(s)</string>
+    <string name="home_log_empty_hint">No log entries yet. Tap Connect VPN to capture live SSL, DNS, TCP, and PPP events.</string>
+    <string name="home_log_open_viewer">Open Log Viewer</string>
+    <string name="cd_copy_log">Copy log</string>
+    <string name="cd_clear_log">Clear log</string>
+    <string name="label_allowed_apps">Allowed Apps</string>
+    <string name="label_disallowed_apps">Disallowed Apps</string>
+
+    <!-- Profiles Screen -->
+    <string name="profiles_management_title">Profile Management</string>
+    <string name="profiles_management_desc">Snapshot your active SSTP settings locally or transfer JSON profiles across devices.</string>
+    <string name="profiles_save_current">Save Current Profile</string>
+    <string name="profiles_import_json">Import JSON</string>
+    <string name="profiles_export_json">Export JSON</string>
+    <string name="profiles_saved_title">Saved Profiles</string>
+    <string name="profiles_saved_empty_subtitle">No local profiles saved yet</string>
+    <string name="profiles_saved_one_subtitle">1 saved configuration</string>
+    <string name="profiles_saved_many_subtitle">%1$d saved configurations</string>
+    <string name="profiles_empty_title">No Saved Profiles</string>
+    <string name="profiles_empty_desc">Configure your server in Home or Settings, then save it here for one-tap switching.</string>
+    <string name="profiles_no_hostname">No hostname</string>
+    <string name="profiles_delete">Delete Profile</string>
+    <string name="profiles_invalid_data">Invalid profile data</string>
+    <string name="profiles_summary_template">[Hostname]\n%1$s\n\n[Username]\n%2$s\n\n[Port Number]\n%3$s</string>
+
+    <!-- Settings Hub & Categories -->
+    <string name="settings_hub_tunnel_title">Tunnel &amp; Network</string>
+    <string name="settings_hub_tunnel_subtitle">Tap a category to configure its parameters</string>
+    <string name="settings_hub_app_title">App &amp; Updates</string>
+
+    <string name="settings_cat_tls_title">TLS &amp; Security</string>
+    <string name="settings_cat_tls_subtitle">Port, timeout, protocol version, certificates, ciphers &amp; SNI</string>
+    <string name="settings_cat_proxy_title">HTTP Proxy</string>
+    <string name="settings_cat_proxy_subtitle">Upstream HTTP CONNECT proxy host &amp; authentication</string>
+    <string name="settings_cat_ppp_title">PPP &amp; Protocol</string>
+    <string name="settings_cat_ppp_subtitle">MRU, MTU, TCP MSS clamping, auth &amp; IPv4/IPv6</string>
+    <string name="settings_cat_routing_title">DNS &amp; Routing</string>
+    <string name="settings_cat_routing_subtitle">DNS resolvers, routes &amp; per-app VPN rules</string>
+    <string name="settings_cat_reliability_title">Reconnection &amp; Diagnostics</string>
+    <string name="settings_cat_reliability_subtitle">Auto-retry schedule, Log Viewer &amp; log files</string>
+
+    <!-- Settings Hub dynamic summaries -->
+    <string name="summary_port">Port %1$d</string>
+    <string name="summary_timeout_short">%1$ds timeout</string>
+    <string name="summary_verify_off">Verify off</string>
+    <string name="summary_custom_ca">Custom CA</string>
+    <string name="summary_ciphers_count">%1$d ciphers</string>
+    <string name="summary_custom_sni">Custom SNI</string>
+    <string name="summary_disabled">Disabled</string>
+    <string name="summary_no_host">No host</string>
+    <string name="summary_authenticated">%1$s • Authenticated</string>
+    <string name="summary_static_ip">Static IP</string>
+    <string name="summary_dns_custom">DNS %1$s</string>
+    <string name="summary_dns_server">Server DNS</string>
+    <string name="summary_dns_none">No DNS</string>
+    <string name="summary_default_route">Default route</string>
+    <string name="summary_private_lan">Private LAN</string>
+    <string name="summary_custom_routes_short">%1$d custom</string>
+    <string name="summary_reconnect_on">Retry %1$d× / %2$ds</string>
+    <string name="summary_reconnect_off">Auto-reconnect off</string>
+    <string name="summary_log_on">Log on</string>
+    <string name="summary_log_on_count">Log on (%1$d)</string>
+    <string name="summary_log_off">Log off</string>
+
+    <!-- Settings Submenu: TLS & Security -->
+    <string name="settings_sec_transport">Transport</string>
+    <string name="settings_sec_transport_sub">Endpoint port, handshake timeout, and TLS version</string>
+    <string name="setting_ssl_port">Port Number</string>
+    <string name="setting_ssl_timeout">Timeout Period (second)</string>
+    <string name="setting_ssl_version">SSL Version</string>
+    <string name="setting_ssl_verify">Verify Hostname</string>
+    <string name="setting_ssl_verify_sub">Validate server certificate hostname</string>
+
+    <string name="settings_sec_certs">Certificates, Ciphers &amp; SNI</string>
+    <string name="settings_sec_certs_sub">Custom trust store, cipher allowlist, and SNI override</string>
+    <string name="setting_ssl_specify_cert">Specify Trusted Certificates</string>
+    <string name="setting_ssl_select_cert">Select Trusted Certificates</string>
+    <string name="setting_no_dir_selected">No directory selected</string>
+    <string name="setting_ssl_select_suites_toggle">Enable Only Selected Cipher Suites</string>
+    <string name="setting_ssl_select_suites">Select Cipher Suites</string>
+    <string name="setting_suites_none">No suite selected</string>
+    <string name="setting_suites_one">1 suite selected</string>
+    <string name="setting_suites_many">%1$d suites selected</string>
+    <string name="setting_ssl_custom_sni_toggle">Use Custom SNI</string>
+    <string name="setting_ssl_custom_sni">Custom SNI Hostname</string>
+
+    <!-- Settings Submenu: HTTP Proxy -->
+    <string name="settings_sec_proxy">HTTP CONNECT Proxy</string>
+    <string name="settings_sec_proxy_sub">Tunnel SSTP over an upstream HTTP proxy server</string>
+    <string name="setting_proxy_enable">Use HTTP Proxy</string>
+    <string name="setting_proxy_host">Proxy Server Hostname</string>
+    <string name="setting_proxy_port">Proxy Server Port Number</string>
+    <string name="setting_proxy_user">Proxy Username (optional)</string>
+    <string name="setting_proxy_pass">Proxy Password (optional)</string>
+
+    <!-- Settings Submenu: PPP & Protocol -->
+    <string name="settings_sec_ppp_framing">Framing &amp; TCP MSS</string>
+    <string name="settings_sec_ppp_framing_sub">MRU, MTU size, and automatic TCP MSS clamping</string>
+    <string name="setting_ppp_mru">MRU</string>
+    <string name="setting_ppp_mtu">MTU Size</string>
+    <string name="setting_bytes_value">%1$d bytes</string>
+    <string name="setting_tcp_mss">Adjustment of TCP MSS</string>
+    <string name="setting_tcp_mss_on">Clamping TCP SYN/SYN-ACK to %1$d B (IPv4) / %2$d B (IPv6)</string>
+    <string name="setting_tcp_mss_off">Clamp TCP MSS automatically to fit MTU (%1$d B)</string>
+
+    <string name="settings_sec_ppp_auth">Authentication</string>
+    <string name="settings_sec_ppp_auth_sub">Allowed PPP authentication schemes and timeout</string>
+    <string name="setting_ppp_auth_protocols">Select Authentication Protocols</string>
+    <string name="setting_ppp_auth_none">No protocol selected</string>
+    <string name="setting_ppp_auth_timeout">Timeout Period (second)</string>
+
+    <string name="settings_sec_ppp_network">Network Protocol (IPCP)</string>
+    <string name="settings_sec_ppp_network_sub">IPv4 / IPv6 negotiation and static address assignment</string>
+    <string name="setting_ppp_ipv4">Enable IPv4</string>
+    <string name="setting_ppp_static_ipv4_toggle">Request Static IPv4 Address</string>
+    <string name="setting_ppp_static_ipv4">Static IPv4 Address</string>
+    <string name="setting_ppp_ipv6">Enable IPv6</string>
+
+    <!-- Settings Submenu: DNS & Routing -->
+    <string name="settings_sec_dns">DNS Server</string>
+    <string name="settings_sec_dns_sub">Server-provided or custom DNS resolvers</string>
+    <string name="setting_dns_request">Request DNS Server Address</string>
+    <string name="setting_dns_custom_toggle">Use Custom DNS Server</string>
+    <string name="setting_dns_custom">Custom DNS Server Address</string>
+
+    <string name="settings_sec_routing">IP Routing</string>
+    <string name="settings_sec_routing_sub">Default route, private subnets, and custom CIDR rules</string>
+    <string name="setting_route_default">Add Default Route</string>
+    <string name="setting_route_private">Route Private/Unique-Local Addresses</string>
+    <string name="setting_route_custom_toggle">Add Custom Routes</string>
+    <string name="setting_route_custom">Edit Custom Routes</string>
+    <string name="setting_route_custom_count">%1$d custom route rule(s)</string>
+
+    <string name="settings_sec_apps">Per-App VPN</string>
+    <string name="settings_sec_apps_sub">Choose which apps use or bypass the VPN tunnel</string>
+    <string name="setting_route_apps_toggle">Enable App-Based Rule</string>
+    <string name="setting_route_apps_select">Select Allowed/Disallowed Apps</string>
+    <string name="setting_apps_none_allowed">No app Allowed</string>
+    <string name="setting_apps_one_allowed">1 app Allowed</string>
+    <string name="setting_apps_many_allowed">%1$d apps Allowed</string>
+    <string name="setting_apps_none_disallowed">No app Disallowed</string>
+    <string name="setting_apps_one_disallowed">1 app Disallowed</string>
+    <string name="setting_apps_many_disallowed">%1$d apps Disallowed</string>
+
+    <!-- Settings Submenu: Reconnection & Diagnostics -->
+    <string name="settings_sec_reconnect">Auto-Reconnection</string>
+    <string name="settings_sec_reconnect_sub">Automatic retry behavior after unexpected disconnects</string>
+    <string name="setting_reconnect_enable">Enable Reconnection</string>
+    <string name="setting_reconnect_count">Retry Count</string>
+    <string name="setting_reconnect_attempts">%1$d attempt(s)</string>
+    <string name="setting_reconnect_interval">Retry Interval (second)</string>
+
+    <string name="settings_sec_log">Connection Log</string>
+    <string name="settings_sec_log_sub">Inspect live handshake diagnostics or export to storage</string>
+    <string name="setting_log_save">Save Log</string>
+    <string name="setting_log_save_sub">Record diagnostic events for the in-app Log Viewer</string>
+    <string name="setting_log_viewer">Open Log Viewer</string>
+    <string name="setting_log_entries_none">No entries recorded yet</string>
+    <string name="setting_log_entries_one">1 entry recorded</string>
+    <string name="setting_log_entries_many">%1$d entries recorded</string>
+    <string name="setting_log_dir">Select Log Directory (optional)</string>
+    <string name="setting_log_dir_inapp">In-app only — tap to also save .txt files</string>
+
+    <!-- Settings Hub: Updates & Project -->
+    <string name="setting_check_updates">Check for Updates</string>
+    <string name="setting_updates_checking">Checking GitHub releases…</string>
+    <string name="setting_updates_available">Update available: v%1$s (current v%2$s)</string>
+    <string name="setting_updates_current">Current version: v%1$s</string>
+    <string name="setting_github_repo">SSTPWhale GitHub Repository</string>
+    <string name="setting_reload_defaults">Reload Default Settings</string>
+    <string name="setting_reload_defaults_sub">Reset active configuration values back to factory defaults</string>
+
+    <!-- Settings Dialog hints & notices -->
+    <string name="dialog_ssl_timeout_title">SSL Timeout Period (second)</string>
+    <string name="hint_port_range">Valid range: 1 – 65535 (default %1$d)</string>
+    <string name="hint_ssl_timeout_range">Valid range: 1 – 300 seconds (default 10s)</string>
+    <string name="hint_mru_range">Valid range: %1$d – %2$d</string>
+    <string name="hint_mtu_range">Valid range: %1$d – %2$d (IPv4 MSS = MTU − 40)</string>
+    <string name="hint_auth_timeout_range">Valid range: 1 – 300 seconds (default 3s)</string>
+    <string name="hint_dns_notice">NOTICE: packets associated with this address are routed to the VPN tunnel.</string>
+    <string name="hint_routes_notice">Enter one CIDR block per line (e.g. 10.0.0.0/8).</string>
+    <string name="hint_reconnect_count_range">Valid range: 1 – 100 attempts (default 3)</string>
+    <string name="hint_reconnect_interval_range">Valid range: 1 – 3600 seconds (default 10s)</string>
+
+    <!-- Apps Screen -->
+    <string name="apps_title">App-Based Routing</string>
+    <string name="apps_selected_count">%1$d selected</string>
+    <string name="apps_select_all">Select All</string>
+    <string name="apps_unselect_all">Unselect All</string>
+    <string name="apps_allowed">Allowed</string>
+    <string name="apps_disallowed">Disallowed</string>
+    <string name="apps_show_background">Show Background Apps</string>
+    <string name="apps_show_background_sub">Include system services and non-launcher packages</string>
+    <string name="apps_search_hint">Search installed apps…</string>
+    <string name="apps_loading">Loading installed apps…</string>
+
+    <!-- Log Viewer Screen -->
+    <string name="log_viewer_title">Session Log</string>
+    <string name="log_entries_none">No entries</string>
+    <string name="log_entries_one">1 entry</string>
+    <string name="log_entries_many">%1$d entries</string>
+    <string name="log_filter_hint">Filter log messages…</string>
+    <string name="log_chip_errors">Errors only</string>
+    <string name="log_chip_autoscroll">Auto-scroll</string>
+    <string name="log_empty_title">No Log Entries Yet</string>
+    <string name="log_empty_match_title">No Matching Entries</string>
+    <string name="log_empty_desc">Connect to your SSTP server to see live DNS, TCP, TLS, HTTP, and PPP diagnostics here.</string>
+    <string name="log_empty_match_desc">Try clearing your search filter or disabling Errors only.</string>
+    <string name="cd_copy_all_logs">Copy all logs</string>
+    <string name="cd_clear_logs">Clear logs</string>
+
+    <!-- Update Dialog -->
+    <string name="update_dialog_title">Update Available</string>
+    <string name="update_downloading_pct">Downloading APK… %1$d%%</string>
+    <string name="update_downloading">Downloading APK…</string>
+    <string name="update_install_permission_notice">Allow SSTPWhale to install unknown apps in Android settings, then tap Install APK.</string>
+    <string name="update_btn_install">Install APK</string>
+    <string name="update_btn_open_settings">Open Settings</string>
+    <string name="update_btn_download_install">Download &amp; Install</string>
+    <string name="update_btn_downloading">Downloading…</string>
+    <string name="update_btn_open_release">Open Release</string>
+    <string name="update_download_failed">Download failed: %1$s</string>
+
+    <!-- VPN Service Notifications -->
+    <string name="notif_channel_status">VPN Connection Status</string>
+    <string name="notif_channel_status_desc">Ongoing VPN status and live transfer speeds</string>
+    <string name="notif_channel_error">Connection Errors</string>
+    <string name="notif_channel_error_desc">Silent connection error alerts</string>
+    <string name="notif_channel_reconnect">Reconnection Status</string>
+    <string name="notif_channel_reconnect_desc">Silent auto-reconnection updates</string>
+    <string name="notif_channel_cert">Untrusted Certificates</string>
+    <string name="notif_channel_cert_desc">Download untrusted server certificates</string>
+
+    <string name="notif_connecting_title">Connecting…</string>
+    <string name="notif_connecting_text">Establishing SSTP tunnel to %1$s</string>
+    <string name="notif_negotiating_text">Negotiating SSTP tunnel to %1$s</string>
+    <string name="notif_connected_title">Connected • %1$s</string>
+    <string name="notif_connected_subtext">Connected</string>
+    <string name="notif_connected_stats">↓ %1$s  ↑ %2$s  •  Total ↓ %3$s  ↑ %4$s</string>
+    <string name="notif_reconnecting_title">Reconnecting…</string>
+    <string name="notif_reconnecting_text">Retrying %1$s (%2$d remaining)</string>
+    <string name="notif_reconnecting_header">Reconnecting</string>
+    <string name="notif_error_header">Connection Error</string>
+    <string name="notif_action_disconnect">Disconnect</string>
+    <string name="notif_cert_title">You can download the untrusted server certificate</string>
+    <string name="notif_cert_text">WARNING: untrusted certificates could leave your device vulnerable</string>
+
+    <!-- Preference Validation Errors -->
+    <string name="err_hostname_missing">Hostname is missing</string>
+    <string name="err_hostname_invalid">Hostname must not contain spaces or control characters</string>
+    <string name="err_ssl_port_range">The given port is out of 1–65535</string>
+    <string name="err_ssl_timeout_range">SSL timeout period must be between 1 and 300 seconds</string>
+    <string name="err_cert_needs_ssl_version">Specifying trusted certificates needs SSL version to be specified</string>
+    <string name="err_cert_dir_missing">No certificates directory was selected</string>
+    <string name="err_ciphers_empty">No cipher suite was selected</string>
+    <string name="err_sni_api_level">Custom SNI needs API level 24 or higher</string>
+    <string name="err_sni_blank">Custom SNI Hostname must not be blank</string>
+    <string name="err_sni_invalid">Custom SNI Hostname contains invalid characters</string>
+    <string name="err_proxy_host_missing">Proxy server hostname is missing</string>
+    <string name="err_proxy_host_invalid">Proxy server hostname contains invalid characters</string>
+    <string name="err_proxy_port_range">The given proxy server port is out of 1–65535</string>
+    <string name="err_mru_range">The given MRU is out of %1$d–%2$d</string>
+    <string name="err_mtu_range">The given MTU is out of %1$d–%2$d</string>
+    <string name="err_no_ip_protocol">No network protocol was enabled</string>
+    <string name="err_static_ipv4_missing">No static IPv4 address was given</string>
+    <string name="err_static_ipv4_invalid">Invalid static IPv4 address: %1$s</string>
+    <string name="err_no_auth_protocol">No authentication protocol was selected</string>
+    <string name="err_auth_timeout_range">PPP authentication timeout period must be ≥ 1 second</string>
+    <string name="err_custom_dns_missing">No custom DNS server address was given</string>
+    <string name="err_custom_dns_invalid">Invalid custom DNS server address: %1$s</string>
+    <string name="err_route_format">Invalid custom route format: %1$s</string>
+    <string name="err_route_prefix">Invalid custom route prefix: %1$s</string>
+    <string name="err_route_invalid">Invalid custom route: %1$s</string>
+    <string name="err_reconnect_count">Retry Count must be a positive integer</string>
+    <string name="err_reconnect_interval">Retry Interval must be ≥ 1 second</string>
 </resources>

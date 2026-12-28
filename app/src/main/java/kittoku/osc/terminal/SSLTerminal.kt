@@ -27,6 +27,7 @@ import kittoku.osc.preference.accessor.getStringPrefValue
 import kittoku.osc.preference.accessor.getURIPrefValue
 import kittoku.osc.service.NOTIFICATION_CERTIFICATE_CHANNEL
 import kittoku.osc.service.NOTIFICATION_CERTIFICATE_ID
+import kittoku.osc.ui.locale.AppLanguageManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -534,13 +535,14 @@ internal class SSLTerminal(private val bridge: SharedBridge) {
             PendingIntent.FLAG_ONE_SHOT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val loc = AppLanguageManager.localizedContext(bridge.service)
         NotificationCompat.Builder(bridge.service, NOTIFICATION_CERTIFICATE_CHANNEL).also {
             it.priority = NotificationCompat.PRIORITY_LOW
             it.setSilent(true)
             it.setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
             it.setAutoCancel(true)
-            it.setContentTitle("You can download the untrusted server certificate")
-            it.setContentText("WARNING: untrusted certificates could have your device vulnerable")
+            it.setContentTitle(loc.getString(R.string.notif_cert_title))
+            it.setContentText(loc.getString(R.string.notif_cert_text))
             it.setStyle(NotificationCompat.BigTextStyle())
             it.setContentIntent(pendingIntent)
         }.build().also {

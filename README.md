@@ -24,6 +24,8 @@
   - Uses `MaterialExpressiveTheme` with `MotionScheme.expressive()` spring animations, `SegmentedListItem` cards, shape-morphing `ToggleButton`, `LoadingIndicator`, and `LinearWavyProgressIndicator`.
   - **Dynamic Color (Material You)** on Android 12+ with an expressive Teal & Coral tonal palette fallback, plus an Android 13+ monochrome themed adaptive icon.
   - **Organized Settings Hub & Submenus**: All configuration options are cleanly grouped into 5 drill-down submenus (*TLS & Security*, *HTTP Proxy*, *PPP & Protocol*, *DNS & Routing*, and *Reconnection & Diagnostics*) with live active-parameter summaries and animated Material 3 Expressive transitions.
+  - **English & Russian Localization**: Full English and Russian UI + notification translations with an in-app language switcher (**Settings → App & Updates → Language**: *System default* / *English* / *Русский*) synced with Android 13+ per-app language settings.
+  - **Android Backup & Restore**: Enabled (`android:allowBackup="true"`) so saved VPN profiles and settings can be backed up and restored across devices.
   - **Auto-hiding floating navigation bar** (`HorizontalFloatingToolbar`) that hides while scrolling (and inside Settings submenus) and smoothly springs back when you stop.
 - **Adjustment of TCP MSS & MTU Presets**
   - Bidirectional TCP `SYN` / `SYN-ACK` MSS clamping for both IPv4 (`MTU − 40`) and IPv6 (`MTU − 60`) with RFC 1624 incremental checksum recalculation.

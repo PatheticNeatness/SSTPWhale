@@ -8,11 +8,12 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -76,6 +77,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -95,6 +98,8 @@ import kittoku.osc.service.SstpVpnService
 import kittoku.osc.ui.components.AppUpdateDialog
 import kittoku.osc.ui.components.ConfirmActionDialog
 import kittoku.osc.ui.components.SaveProfileDialog
+import kittoku.osc.ui.locale.AppLanguage
+import kittoku.osc.ui.locale.AppLanguageManager
 import kittoku.osc.ui.screen.HomeScreen
 import kittoku.osc.ui.screen.ProfilesScreen
 import kittoku.osc.ui.screen.SettingsCategory
@@ -112,16 +117,16 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 
 private enum class MainTab(
-    val label: String,
+    @StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 ) {
-    HOME("Home", Icons.Rounded.Shield, Icons.Outlined.Shield),
-    PROFILES("Profiles", Icons.Rounded.Bookmarks, Icons.Outlined.Bookmarks),
-    SETTINGS("Settings", Icons.Rounded.Tune, Icons.Outlined.Tune),
+    HOME(R.string.nav_home, Icons.Rounded.Shield, Icons.Outlined.Shield),
+    PROFILES(R.string.nav_profiles, Icons.Rounded.Bookmarks, Icons.Outlined.Bookmarks),
+    SETTINGS(R.string.nav_settings, Icons.Rounded.Tune, Icons.Outlined.Tune),
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private val snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -149,13 +154,13 @@ class MainActivity : ComponentActivity() {
                 }
 
                 if (profile == null) {
-                    snackbarEvents.tryEmit("Import failed: invalid profile file")
+                    snackbarEvents.tryEmit(getString(R.string.msg_import_failed_invalid))
                 } else {
                     importProfile(profile, prefs)
-                    snackbarEvents.tryEmit("Profile imported")
+                    snackbarEvents.tryEmit(getString(R.string.msg_profile_imported))
                 }
             } catch (_: Exception) {
-                snackbarEvents.tryEmit("Import failed: unable to read file")
+                snackbarEvents.tryEmit(getString(R.string.msg_import_failed_read))
             }
         }
     }
@@ -170,9 +175,9 @@ class MainActivity : ComponentActivity() {
                         buffered.write(serializeProfile(prefs).toByteArray(Charsets.UTF_8))
                     }
                 }
-                snackbarEvents.tryEmit("Profile exported")
+                snackbarEvents.tryEmit(getString(R.string.msg_profile_exported))
             } catch (_: Exception) {
-                snackbarEvents.tryEmit("Export failed: unable to write file")
+                snackbarEvents.tryEmit(getString(R.string.msg_export_failed_write))
             }
         }
     }
@@ -194,7 +199,7 @@ class MainActivity : ComponentActivity() {
         }
         setURIPrefValue(uri, OscPrefKey.SSL_CERT_DIR, prefs)
         snackbarEvents.tryEmit(
-            if (uri != null) "Certificate directory updated" else "Certificate directory cleared",
+            getString(if (uri != null) R.string.msg_cert_dir_updated else R.string.msg_cert_dir_cleared),
         )
     }
 
@@ -215,15 +220,16 @@ class MainActivity : ComponentActivity() {
         }
         setURIPrefValue(uri, OscPrefKey.LOG_DIR, prefs)
         snackbarEvents.tryEmit(
-            if (uri != null) "Log directory updated" else "Log directory cleared",
+            getString(if (uri != null) R.string.msg_log_dir_updated else R.string.msg_log_dir_cleared),
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        AppLanguageManager.syncRestoredPreferenceIfNeeded(prefs)
+
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        prefs = PreferenceManager.getDefaultSharedPreferences(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -231,11 +237,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val currentLanguage = AppLanguageManager.currentLanguage(this)
+
         setContent {
             OpenSstpTheme {
                 MainAppContent(
                     prefs = prefs,
                     appTitle = getString(R.string.app_name),
+                    currentLanguage = currentLanguage,
+                    onSelectLanguage = { lang ->
+                        AppLanguageManager.setLanguage(lang, prefs)
+                    },
                     snackbarEvents = snackbarEvents,
                     onToggleConnection = ::handleToggleConnection,
                     onImportProfile = { importLauncher.launch(arrayOf("application/json")) },
@@ -289,8 +301,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handleToggleConnection(connect: Boolean) {
         if (connect) {
-            checkPreferences(prefs)?.also { errorMessage ->
-                snackbarEvents.tryEmit("Invalid setting: $errorMessage")
+            checkPreferences(prefs, this)?.also { errorMessage ->
+                snackbarEvents.tryEmit(getString(R.string.msg_invalid_setting, errorMessage))
                 return
             }
 
@@ -317,6 +329,8 @@ class MainActivity : ComponentActivity() {
 private fun MainAppContent(
     prefs: SharedPreferences,
     appTitle: String,
+    currentLanguage: AppLanguage,
+    onSelectLanguage: (AppLanguage) -> Unit,
     snackbarEvents: MutableSharedFlow<String>,
     onToggleConnection: (Boolean) -> Unit,
     onImportProfile: () -> Unit,
@@ -328,6 +342,7 @@ private fun MainAppContent(
     onOpenProjectPage: () -> Unit,
     onOpenExternalUrl: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val store = rememberOscPreferenceStore(prefs)
     val state = store.uiState
     val snackbarHostState = remember { SnackbarHostState() }
@@ -414,7 +429,7 @@ private fun MainAppContent(
                         IconButton(onClick = { activeSettingsCategory = null }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back to Settings",
+                                contentDescription = stringResource(R.string.cd_back_to_settings),
                             )
                         }
                     }
@@ -424,11 +439,11 @@ private fun MainAppContent(
                     if (submenu != null) {
                         Column {
                             Text(
-                                text = submenu.title,
+                                text = stringResource(submenu.titleRes),
                                 style = MaterialTheme.typography.titleLarge,
                             )
                             Text(
-                                text = "Settings",
+                                text = stringResource(R.string.nav_settings),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -460,14 +475,14 @@ private fun MainAppContent(
                     IconButton(onClick = { showSaveDialog = true }) {
                         Icon(
                             imageVector = Icons.Rounded.BookmarkAdd,
-                            contentDescription = "Save Profile",
+                            contentDescription = stringResource(R.string.menu_save_profile),
                         )
                     }
                     Box {
                         IconButton(onClick = { showOverflowMenu = true }) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "More options",
+                                contentDescription = stringResource(R.string.cd_more_options),
                             )
                         }
                         DropdownMenu(
@@ -476,7 +491,7 @@ private fun MainAppContent(
                             shape = MaterialTheme.shapes.large,
                         ) {
                             DropdownMenuItem(
-                                text = { Text("Save Profile") },
+                                text = { Text(stringResource(R.string.menu_save_profile)) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.BookmarkAdd, contentDescription = null)
                                 },
@@ -486,7 +501,7 @@ private fun MainAppContent(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Import Profile") },
+                                text = { Text(stringResource(R.string.menu_import_profile)) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.Download, contentDescription = null)
                                 },
@@ -496,7 +511,7 @@ private fun MainAppContent(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Export Profile") },
+                                text = { Text(stringResource(R.string.menu_export_profile)) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.FileUpload, contentDescription = null)
                                 },
@@ -506,7 +521,7 @@ private fun MainAppContent(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("Reload Defaults") },
+                                text = { Text(stringResource(R.string.menu_reload_defaults)) },
                                 leadingIcon = {
                                     Icon(Icons.Rounded.RestartAlt, contentDescription = null)
                                 },
@@ -554,15 +569,15 @@ private fun MainAppContent(
                             onRequestExportProfile = { showExportDialog = true },
                             onLoadProfile = { entry ->
                                 if (store.loadProfile(entry)) {
-                                    showMessage("Loaded \"${entry.name}\"")
+                                    showMessage(context.getString(R.string.msg_loaded_profile, entry.name))
                                     currentTab = MainTab.HOME
                                 } else {
-                                    showMessage("Invalid profile")
+                                    showMessage(context.getString(R.string.msg_invalid_profile))
                                 }
                             },
                             onDeleteProfile = { entry ->
                                 store.deleteProfile(entry.key)
-                                showMessage("Deleted \"${entry.name}\"")
+                                showMessage(context.getString(R.string.msg_deleted_profile, entry.name))
                             },
                             contentPadding = innerPadding,
                             listState = profilesListState,
@@ -574,6 +589,8 @@ private fun MainAppContent(
                             state = state,
                             activeCategory = activeSettingsCategory,
                             onSelectCategory = { activeSettingsCategory = it },
+                            currentLanguage = currentLanguage,
+                            onSelectLanguage = onSelectLanguage,
                             onUpdateBoolean = { key, value -> store.setBoolean(key, value) },
                             onUpdateInt = { key, value -> store.setInt(key, value) },
                             onUpdateString = { key, value -> store.setString(key, value) },
@@ -595,10 +612,14 @@ private fun MainAppContent(
                                         }
                                         is UpdateCheckResult.UpToDate -> {
                                             availableUpdate = null
-                                            showMessage("SSTPWhale v${result.currentVersion} is up to date")
+                                            showMessage(
+                                                context.getString(R.string.msg_up_to_date, result.currentVersion),
+                                            )
                                         }
                                         is UpdateCheckResult.Error -> {
-                                            showMessage("Update check failed: ${result.message}")
+                                            showMessage(
+                                                context.getString(R.string.msg_update_check_failed, result.message),
+                                            )
                                         }
                                     }
                                     isCheckingUpdate = false
@@ -640,7 +661,7 @@ private fun MainAppContent(
                     MainTab.entries.forEach { tab ->
                         val selected = currentTab == tab
                         FloatingNavPillItem(
-                            label = tab.label,
+                            label = stringResource(tab.labelRes),
                             icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
                             selected = selected,
                             onClick = {
@@ -663,16 +684,16 @@ private fun MainAppContent(
             onConfirm = { inputName ->
                 val savedName = store.saveProfile(inputName)
                 showSaveDialog = false
-                showMessage("Saved profile \"$savedName\"")
+                showMessage(context.getString(R.string.msg_saved_profile, savedName))
             },
         )
     }
 
     if (showExportDialog) {
         ConfirmActionDialog(
-            title = "Export Profile",
-            message = "Password will also be exported as plain text. If you don't want that, clear Password before exporting.",
-            confirmLabel = "Proceed",
+            title = stringResource(R.string.dialog_export_title),
+            message = stringResource(R.string.dialog_export_message),
+            confirmLabel = stringResource(R.string.action_proceed),
             icon = Icons.Rounded.WarningAmber,
             onDismiss = { showExportDialog = false },
             onConfirm = {
@@ -684,16 +705,16 @@ private fun MainAppContent(
 
     if (showReloadDialog) {
         ConfirmActionDialog(
-            title = "Reload Defaults",
-            message = "Are you sure you want to reload all active settings back to their default values?",
-            confirmLabel = "Reload",
-            dismissLabel = "Cancel",
+            title = stringResource(R.string.dialog_reload_title),
+            message = stringResource(R.string.dialog_reload_message),
+            confirmLabel = stringResource(R.string.action_reload),
+            dismissLabel = stringResource(R.string.action_cancel),
             icon = Icons.Rounded.RestartAlt,
             onDismiss = { showReloadDialog = false },
             onConfirm = {
                 store.reloadDefaults()
                 showReloadDialog = false
-                showMessage("Defaults reloaded")
+                showMessage(context.getString(R.string.msg_defaults_reloaded))
             },
         )
     }

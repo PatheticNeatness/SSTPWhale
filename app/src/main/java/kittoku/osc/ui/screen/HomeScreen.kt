@@ -72,13 +72,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kittoku.osc.DEFAULT_MTU
+import kittoku.osc.R
 import kittoku.osc.control.SessionLogEntry
 import kittoku.osc.control.SessionLogStore
 import kittoku.osc.control.VpnTrafficStats
 import kittoku.osc.control.VpnTrafficTracker
+import kittoku.osc.preference.LIST_TYPE_ALLOWED
+import kittoku.osc.preference.LIST_TYPE_DISALLOWED
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.ui.components.ExpressiveSectionHeader
 import kittoku.osc.ui.components.SegmentedActionItem
@@ -142,34 +146,35 @@ internal fun HomeScreen(
         }
 
         item(key = "credentials_section") {
+            val notEntered = stringResource(R.string.value_not_entered)
             Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
                 ExpressiveSectionHeader(
-                    title = "Server Credentials",
+                    title = stringResource(R.string.home_credentials_title),
                     icon = Icons.Rounded.Key,
-                    subtitle = "SSTP endpoint and account authentication",
+                    subtitle = stringResource(R.string.home_credentials_subtitle),
                 )
                 Spacer(Modifier.height(2.dp))
                 SegmentedActionItem(
                     index = 0,
                     count = 3,
-                    title = "Hostname",
-                    summary = state.hostname.ifEmpty { "Not configured" },
+                    title = stringResource(R.string.home_hostname),
+                    summary = state.hostname.ifEmpty { stringResource(R.string.home_hostname_not_configured) },
                     leadingIcon = Icons.Rounded.Dns,
                     onClick = { activeDialog = HomeCredentialDialog.HOSTNAME },
                 )
                 SegmentedActionItem(
                     index = 1,
                     count = 3,
-                    title = "Username",
-                    summary = state.username.ifEmpty { "Not entered" },
+                    title = stringResource(R.string.home_username),
+                    summary = state.username.ifEmpty { notEntered },
                     leadingIcon = Icons.Rounded.Person,
                     onClick = { activeDialog = HomeCredentialDialog.USERNAME },
                 )
                 SegmentedActionItem(
                     index = 2,
                     count = 3,
-                    title = "Password",
-                    summary = if (state.password.isEmpty()) "Not entered" else "••••••••••••",
+                    title = stringResource(R.string.home_password),
+                    summary = if (state.password.isEmpty()) notEntered else "••••••••••••",
                     leadingIcon = Icons.Rounded.Lock,
                     onClick = { activeDialog = HomeCredentialDialog.PASSWORD },
                 )
@@ -180,15 +185,15 @@ internal fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExpressiveSectionHeader(
                     title = when (state.connectionPhase) {
-                        VpnConnectionPhase.CONNECTED -> "Active Session"
-                        VpnConnectionPhase.CONNECTING -> "Tunnel Handshake"
-                        VpnConnectionPhase.DISCONNECTED -> "Session Overview"
+                        VpnConnectionPhase.CONNECTED -> stringResource(R.string.home_session_active)
+                        VpnConnectionPhase.CONNECTING -> stringResource(R.string.home_session_handshake)
+                        VpnConnectionPhase.DISCONNECTED -> stringResource(R.string.home_session_overview)
                     },
                     icon = Icons.Rounded.Shield,
                     subtitle = when (state.connectionPhase) {
-                        VpnConnectionPhase.CONNECTED -> "Live SSL/TLS, IP, DNS and routing parameters"
-                        VpnConnectionPhase.CONNECTING -> "Negotiating SSTP and PPP layers"
-                        VpnConnectionPhase.DISCONNECTED -> "Current profile readiness summary"
+                        VpnConnectionPhase.CONNECTED -> stringResource(R.string.home_session_active_subtitle)
+                        VpnConnectionPhase.CONNECTING -> stringResource(R.string.home_session_handshake_subtitle)
+                        VpnConnectionPhase.DISCONNECTED -> stringResource(R.string.home_session_overview_subtitle)
                     },
                 )
 
@@ -210,12 +215,12 @@ internal fun HomeScreen(
             item(key = "live_log_section") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExpressiveSectionHeader(
-                        title = "Connection Log",
+                        title = stringResource(R.string.home_log_title),
                         icon = Icons.Rounded.Description,
                         subtitle = if (logEntries.isEmpty()) {
-                            "Live diagnostics will appear here when connecting"
+                            stringResource(R.string.home_log_empty_subtitle)
                         } else {
-                            "${logEntries.size} recorded event(s)"
+                            stringResource(R.string.home_log_count_subtitle, logEntries.size)
                         },
                     )
                     LiveLogPreviewCard(
@@ -228,11 +233,11 @@ internal fun HomeScreen(
                                     SessionLogStore.formatAll(logEntries),
                                 ),
                             )
-                            onShowMessage("Log copied to clipboard")
+                            onShowMessage(context.getString(R.string.msg_log_copied))
                         },
                         onClear = {
                             SessionLogStore.clear()
-                            onShowMessage("Log cleared")
+                            onShowMessage(context.getString(R.string.msg_log_cleared))
                         },
                         onExpand = onOpenLogViewer,
                     )
@@ -244,19 +249,19 @@ internal fun HomeScreen(
     when (activeDialog) {
         HomeCredentialDialog.HOSTNAME -> {
             TextSettingDialog(
-                title = "Hostname",
+                title = stringResource(R.string.home_hostname),
                 initialValue = state.hostname,
                 hint = "vpn.example.com",
                 onDismiss = { activeDialog = null },
                 onConfirm = { value ->
-                    onUpdateString(OscPrefKey.HOME_HOSTNAME, value)
+                    onUpdateString(OscPrefKey.HOME_HOSTNAME, value.trim())
                     activeDialog = null
                 },
             )
         }
         HomeCredentialDialog.USERNAME -> {
             TextSettingDialog(
-                title = "Username",
+                title = stringResource(R.string.home_username),
                 initialValue = state.username,
                 hint = "alice",
                 onDismiss = { activeDialog = null },
@@ -268,7 +273,7 @@ internal fun HomeScreen(
         }
         HomeCredentialDialog.PASSWORD -> {
             TextSettingDialog(
-                title = "Password",
+                title = stringResource(R.string.home_password),
                 initialValue = state.password,
                 isPassword = true,
                 onDismiss = { activeDialog = null },
@@ -306,11 +311,11 @@ private fun UpdateAvailableBanner(
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "SSTPWhale v${update.versionName} available",
+                    text = stringResource(R.string.home_update_available, update.versionName),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
-                    text = "Tap to view release notes and update",
+                    text = stringResource(R.string.home_update_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
                 )
@@ -407,14 +412,14 @@ private fun VpnHeroCard(
                                 VpnConnectionPhase.CONNECTED -> {
                                     Icon(
                                         imageVector = Icons.Rounded.VpnLock,
-                                        contentDescription = "Connected",
+                                        contentDescription = stringResource(R.string.home_status_connected),
                                         modifier = Modifier.size(30.dp),
                                     )
                                 }
                                 VpnConnectionPhase.DISCONNECTED -> {
                                     Icon(
                                         imageVector = Icons.Rounded.Shield,
-                                        contentDescription = "Disconnected",
+                                        contentDescription = stringResource(R.string.home_status_disconnected),
                                         modifier = Modifier.size(30.dp),
                                     )
                                 }
@@ -429,9 +434,9 @@ private fun VpnHeroCard(
                 ) {
                     Text(
                         text = when (phase) {
-                            VpnConnectionPhase.CONNECTED -> "Tunnel Active"
-                            VpnConnectionPhase.CONNECTING -> "Connecting…"
-                            VpnConnectionPhase.DISCONNECTED -> "Disconnected"
+                            VpnConnectionPhase.CONNECTED -> stringResource(R.string.home_status_connected)
+                            VpnConnectionPhase.CONNECTING -> stringResource(R.string.home_status_connecting)
+                            VpnConnectionPhase.DISCONNECTED -> stringResource(R.string.home_status_disconnected)
                         },
                         style = MaterialTheme.typography.headlineSmall,
                     )
@@ -439,7 +444,7 @@ private fun VpnHeroCard(
                         text = if (state.hostname.isNotBlank()) {
                             "${state.hostname}:${state.sslPort}"
                         } else {
-                            "Enter a server hostname to begin"
+                            stringResource(R.string.home_enter_hostname)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = contentColor.copy(alpha = 0.8f),
@@ -471,13 +476,13 @@ private fun VpnHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     TrafficStatChip(
-                        label = "Download",
+                        label = stringResource(R.string.home_download),
                         rate = "↓ ${VpnTrafficTracker.formatRate(trafficStats.rxBytesPerSec)}",
                         total = VpnTrafficTracker.formatBytes(trafficStats.totalRxBytes),
                         modifier = Modifier.weight(1f),
                     )
                     TrafficStatChip(
-                        label = "Upload",
+                        label = stringResource(R.string.home_upload),
                         rate = "↑ ${VpnTrafficTracker.formatRate(trafficStats.txBytesPerSec)}",
                         total = VpnTrafficTracker.formatBytes(trafficStats.totalTxBytes),
                         modifier = Modifier.weight(1f),
@@ -511,9 +516,9 @@ private fun VpnHeroCard(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = when (phase) {
-                        VpnConnectionPhase.CONNECTED -> "Disconnect VPN"
-                        VpnConnectionPhase.CONNECTING -> "Cancel Connection"
-                        VpnConnectionPhase.DISCONNECTED -> "Connect VPN"
+                        VpnConnectionPhase.CONNECTED -> stringResource(R.string.home_btn_disconnect)
+                        VpnConnectionPhase.CONNECTING -> stringResource(R.string.home_btn_cancel)
+                        VpnConnectionPhase.DISCONNECTED -> stringResource(R.string.home_btn_connect)
                     },
                     style = MaterialTheme.typography.titleMedium,
                 )
@@ -541,7 +546,7 @@ private fun SessionTelemetryCard(details: VpnSessionDetails) {
         ) {
             if (!hasStructured) {
                 Text(
-                    text = details.rawStatus.ifEmpty { "No Connection Established" },
+                    text = details.rawStatus.ifEmpty { stringResource(R.string.home_no_connection) },
                     style = MonoTechnicalStyle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -551,7 +556,7 @@ private fun SessionTelemetryCard(details: VpnSessionDetails) {
             if (details.sslProtocol != null || details.sslCipherSuite != null) {
                 TelemetryBlock(
                     icon = Icons.Rounded.Security,
-                    label = "SSL / TLS Parameters",
+                    label = stringResource(R.string.home_telemetry_ssl),
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -578,7 +583,7 @@ private fun SessionTelemetryCard(details: VpnSessionDetails) {
             if (details.assignedIps.isNotEmpty()) {
                 TelemetryBlock(
                     icon = Icons.Rounded.Language,
-                    label = "Assigned IP Address",
+                    label = stringResource(R.string.home_telemetry_ip),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         details.assignedIps.forEach { ip ->
@@ -595,7 +600,7 @@ private fun SessionTelemetryCard(details: VpnSessionDetails) {
             if (details.dnsServers.isNotEmpty()) {
                 TelemetryBlock(
                     icon = Icons.Rounded.Router,
-                    label = "DNS Server Address",
+                    label = stringResource(R.string.home_telemetry_dns),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         details.dnsServers.forEach { dns ->
@@ -612,7 +617,7 @@ private fun SessionTelemetryCard(details: VpnSessionDetails) {
             if (details.routes.isNotEmpty()) {
                 TelemetryBlock(
                     icon = Icons.AutoMirrored.Rounded.AltRoute,
-                    label = "Routing",
+                    label = stringResource(R.string.home_telemetry_routing),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         details.routes.forEach { route ->
@@ -627,9 +632,14 @@ private fun SessionTelemetryCard(details: VpnSessionDetails) {
             }
 
             if (details.appRuleLabel != null && details.appRuleApps.isNotEmpty()) {
+                val localizedRuleLabel = when (details.appRuleLabel) {
+                    LIST_TYPE_ALLOWED -> stringResource(R.string.label_allowed_apps)
+                    LIST_TYPE_DISALLOWED -> stringResource(R.string.label_disallowed_apps)
+                    else -> details.appRuleLabel
+                }
                 TelemetryBlock(
                     icon = Icons.Rounded.Apps,
-                    label = details.appRuleLabel,
+                    label = localizedRuleLabel,
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -662,7 +672,11 @@ private fun ConnectingTelemetryCard(state: OscUiState) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "Establishing SSTP over HTTPS tunnel to ${state.hostname.ifEmpty { "server" }}:${state.sslPort}…",
+                text = stringResource(
+                    R.string.home_connecting_to,
+                    state.hostname.ifEmpty { "server" },
+                    state.sslPort,
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -677,9 +691,9 @@ private fun ConnectingTelemetryCard(state: OscUiState) {
                 )
                 if (state.pppAdjustTcpMss || state.pppMtu != DEFAULT_MTU) {
                     val label = if (state.pppAdjustTcpMss) {
-                        "MTU ${state.pppMtu} • TCP MSS"
+                        stringResource(R.string.home_pill_mtu_mss, state.pppMtu)
                     } else {
-                        "MTU ${state.pppMtu}"
+                        stringResource(R.string.home_pill_mtu, state.pppMtu)
                     }
                     TelemetryPill(
                         text = label,
@@ -689,7 +703,11 @@ private fun ConnectingTelemetryCard(state: OscUiState) {
                 }
                 if (state.proxyEnabled) {
                     TelemetryPill(
-                        text = "Proxy: ${state.proxyHostname}:${state.proxyPort}",
+                        text = stringResource(
+                            R.string.home_pill_proxy_endpoint,
+                            state.proxyHostname,
+                            state.proxyPort,
+                        ),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
@@ -712,7 +730,7 @@ private fun ReadinessSummaryCard(state: OscUiState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = "No active connection. Active parameters for next session:",
+                text = stringResource(R.string.home_readiness_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -722,18 +740,18 @@ private fun ReadinessSummaryCard(state: OscUiState) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TelemetryPill(
-                    text = "Port ${state.sslPort}",
+                    text = stringResource(R.string.home_pill_port, state.sslPort),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 )
                 TelemetryPill(
-                    text = "SSL ${state.sslVersion}",
+                    text = stringResource(R.string.home_pill_ssl, state.sslVersion),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 )
                 if (state.sslTimeout != 10) {
                     TelemetryPill(
-                        text = "SSL Timeout ${state.sslTimeout}s",
+                        text = stringResource(R.string.home_pill_ssl_timeout, state.sslTimeout),
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
@@ -741,7 +759,7 @@ private fun ReadinessSummaryCard(state: OscUiState) {
                 val ipModes = buildList {
                     if (state.pppIpv4Enabled) add("IPv4")
                     if (state.pppIpv6Enabled) add("IPv6")
-                }.joinToString(" + ").ifEmpty { "No IP" }
+                }.joinToString(" + ").ifEmpty { stringResource(R.string.home_pill_no_ip) }
                 TelemetryPill(
                     text = ipModes,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -756,9 +774,9 @@ private fun ReadinessSummaryCard(state: OscUiState) {
                 }
                 if (state.pppAdjustTcpMss || state.pppMtu != DEFAULT_MTU) {
                     val label = if (state.pppAdjustTcpMss) {
-                        "MTU ${state.pppMtu} • TCP MSS"
+                        stringResource(R.string.home_pill_mtu_mss, state.pppMtu)
                     } else {
-                        "MTU ${state.pppMtu}"
+                        stringResource(R.string.home_pill_mtu, state.pppMtu)
                     }
                     TelemetryPill(
                         text = label,
@@ -768,22 +786,28 @@ private fun ReadinessSummaryCard(state: OscUiState) {
                 }
                 if (state.proxyEnabled) {
                     TelemetryPill(
-                        text = "HTTP Proxy",
+                        text = stringResource(R.string.home_pill_proxy),
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
                 }
                 if (state.routeEnableAppBasedRule) {
-                    val label = if (state.isAllowedAppList) "Allowed" else "Disallowed"
                     TelemetryPill(
-                        text = "${state.routeSelectedApps.size} $label Apps",
+                        text = stringResource(
+                            if (state.isAllowedAppList) {
+                                R.string.home_pill_allowed_apps
+                            } else {
+                                R.string.home_pill_disallowed_apps
+                            },
+                            state.routeSelectedApps.size,
+                        ),
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                 }
                 if (state.reconnectionEnabled) {
                     TelemetryPill(
-                        text = "Auto-Reconnect (${state.reconnectionCount}×)",
+                        text = stringResource(R.string.home_pill_reconnect, state.reconnectionCount),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     )
@@ -822,7 +846,7 @@ private fun TrafficStatChip(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = "Total $total",
+                text = stringResource(R.string.home_total, total),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
             )
@@ -850,7 +874,7 @@ private fun LiveLogPreviewCard(
         ) {
             if (recent.isEmpty()) {
                 Text(
-                    text = "No log entries yet. Tap Connect VPN to capture live SSL, DNS, TCP, and PPP events.",
+                    text = stringResource(R.string.home_log_empty_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -896,7 +920,7 @@ private fun LiveLogPreviewCard(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Open Log Viewer")
+                    Text(stringResource(R.string.home_log_open_viewer))
                 }
                 IconButton(
                     enabled = entries.isNotEmpty(),
@@ -904,7 +928,7 @@ private fun LiveLogPreviewCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = "Copy log",
+                        contentDescription = stringResource(R.string.cd_copy_log),
                     )
                 }
                 IconButton(
@@ -913,7 +937,7 @@ private fun LiveLogPreviewCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteSweep,
-                        contentDescription = "Clear log",
+                        contentDescription = stringResource(R.string.cd_clear_log),
                     )
                 }
             }

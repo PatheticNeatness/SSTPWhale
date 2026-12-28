@@ -52,9 +52,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import kittoku.osc.R
 import kittoku.osc.preference.LIST_TYPE_ALLOWED
 import kittoku.osc.preference.LIST_TYPE_DISALLOWED
 import kittoku.osc.preference.OscPrefKey
@@ -129,12 +131,12 @@ internal fun AppsScreen(
                 title = {
                     Column {
                         Text(
-                            text = "App-Based Routing",
+                            text = stringResource(R.string.apps_title),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         val selectedVisibleCount = state.routeSelectedApps.count { it in installedPackageNames }
                         Text(
-                            text = "$selectedVisibleCount selected",
+                            text = stringResource(R.string.apps_selected_count, selectedVisibleCount),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -144,7 +146,7 @@ internal fun AppsScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.cd_back),
                         )
                     }
                 },
@@ -159,7 +161,7 @@ internal fun AppsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.SelectAll,
-                            contentDescription = "Select All",
+                            contentDescription = stringResource(R.string.apps_select_all),
                         )
                     }
                     IconButton(
@@ -172,7 +174,7 @@ internal fun AppsScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Deselect,
-                            contentDescription = "Unselect All",
+                            contentDescription = stringResource(R.string.apps_unselect_all),
                         )
                     }
                 },
@@ -208,7 +210,7 @@ internal fun AppsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Allowed")
+                    Text(stringResource(R.string.apps_allowed))
                 }
 
                 ToggleButton(
@@ -225,15 +227,15 @@ internal fun AppsScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Disallowed")
+                    Text(stringResource(R.string.apps_disallowed))
                 }
             }
 
             SegmentedSwitchItem(
                 index = 0,
                 count = 1,
-                title = "Show Background Apps",
-                summary = "Include system services and non-launcher packages",
+                title = stringResource(R.string.apps_show_background),
+                summary = stringResource(R.string.apps_show_background_sub),
                 checked = state.routeShowBackgroundApps,
                 onCheckedChange = {
                     onUpdateBoolean(OscPrefKey.ROUTE_DO_SHOW_BACKGROUND_APPS, it)
@@ -246,14 +248,17 @@ internal fun AppsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = MaterialTheme.shapes.extraLarge,
-                placeholder = { Text("Search installed apps…") },
+                placeholder = { Text(stringResource(R.string.apps_search_hint)) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null)
                 },
                 trailingIcon = if (searchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_clear_search),
+                            )
                         }
                     }
                 } else {
@@ -274,7 +279,7 @@ internal fun AppsScreen(
                     ) {
                         LoadingIndicator(modifier = Modifier.size(48.dp))
                         Text(
-                            text = "Loading installed apps…",
+                            text = stringResource(R.string.apps_loading),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

@@ -35,11 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kittoku.osc.BuildConfig
+import kittoku.osc.R
 import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.update.AppUpdateInfo
 import kittoku.osc.update.AppUpdater
@@ -103,7 +105,7 @@ internal fun AppUpdateDialog(
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Update Available",
+                    text = stringResource(R.string.update_dialog_title),
                     style = MaterialTheme.typography.headlineSmall,
                 )
             }
@@ -162,14 +164,17 @@ internal fun AppUpdateDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             Text(
-                                text = "Downloading APK… ${(progress * 100).toInt()}%",
+                                text = stringResource(
+                                    R.string.update_downloading_pct,
+                                    (progress * 100).toInt(),
+                                ),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         } else {
                             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(
-                                text = "Downloading APK…",
+                                text = stringResource(R.string.update_downloading),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -195,7 +200,7 @@ internal fun AppUpdateDialog(
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
-                                text = "Allow SSTPWhale to install unknown apps in Android settings, then tap Install APK.",
+                                text = stringResource(R.string.update_install_permission_notice),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -232,18 +237,16 @@ internal fun AppUpdateDialog(
                         },
                     ) {
                         Text(
-                            if (canInstall) {
-                                "Install APK"
-                            } else {
-                                "Open Settings"
-                            },
+                            stringResource(
+                                if (canInstall) R.string.update_btn_install else R.string.update_btn_open_settings,
+                            ),
                         )
                     }
                 }
 
                 downloadedApk != null -> {
                     Button(onClick = { downloadedApk?.let(::triggerInstall) }) {
-                        Text("Install APK")
+                        Text(stringResource(R.string.update_btn_install))
                     }
                 }
 
@@ -268,7 +271,10 @@ internal fun AppUpdateDialog(
                                     triggerInstall(file)
                                 } catch (e: Exception) {
                                     isDownloading = false
-                                    errorMessage = "Download failed: ${e.message ?: e.javaClass.simpleName}"
+                                    errorMessage = context.getString(
+                                        R.string.update_download_failed,
+                                        e.message ?: e.javaClass.simpleName,
+                                    )
                                 }
                             }
                         },
@@ -279,7 +285,11 @@ internal fun AppUpdateDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(if (isDownloading) "Downloading…" else "Download & Install")
+                        Text(
+                            stringResource(
+                                if (isDownloading) R.string.update_btn_downloading else R.string.update_btn_download_install,
+                            ),
+                        )
                     }
                 }
 
@@ -291,7 +301,7 @@ internal fun AppUpdateDialog(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text("Open Release")
+                        Text(stringResource(R.string.update_btn_open_release))
                     }
                 }
             }
@@ -300,10 +310,10 @@ internal fun AppUpdateDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!isDownloading) {
                     TextButton(onClick = { onOpenReleasePage(update.releaseUrl) }) {
-                        Text("GitHub")
+                        Text(stringResource(R.string.action_github))
                     }
                     TextButton(onClick = onDismiss) {
-                        Text("Later")
+                        Text(stringResource(R.string.action_later))
                     }
                 }
             }

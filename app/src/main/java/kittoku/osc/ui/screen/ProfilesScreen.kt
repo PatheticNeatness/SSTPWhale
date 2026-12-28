@@ -43,8 +43,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kittoku.osc.R
 import kittoku.osc.ui.components.ExpressiveSectionHeader
 import kittoku.osc.ui.state.OscUiState
 import kittoku.osc.ui.state.SavedProfileEntry
@@ -86,12 +88,12 @@ internal fun ProfilesScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
-                        text = "Profile Management",
+                        text = stringResource(R.string.profiles_management_title),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "Snapshot your active SSTP settings locally or transfer JSON profiles across devices.",
+                        text = stringResource(R.string.profiles_management_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -107,7 +109,7 @@ internal fun ProfilesScreen(
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Save Current Profile")
+                        Text(stringResource(R.string.profiles_save_current))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -123,7 +125,7 @@ internal fun ProfilesScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Import JSON")
+                            Text(stringResource(R.string.profiles_import_json))
                         }
                         FilledTonalButton(
                             onClick = onRequestExportProfile,
@@ -135,7 +137,7 @@ internal fun ProfilesScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Export JSON")
+                            Text(stringResource(R.string.profiles_export_json))
                         }
                     }
                 }
@@ -144,12 +146,12 @@ internal fun ProfilesScreen(
 
         item(key = "saved_profiles_header") {
             ExpressiveSectionHeader(
-                title = "Saved Profiles",
+                title = stringResource(R.string.profiles_saved_title),
                 icon = Icons.Rounded.Bookmarks,
                 subtitle = when (val count = state.savedProfiles.size) {
-                    0 -> "No local profiles saved yet"
-                    1 -> "1 saved configuration"
-                    else -> "$count saved configurations"
+                    0 -> stringResource(R.string.profiles_saved_empty_subtitle)
+                    1 -> stringResource(R.string.profiles_saved_one_subtitle)
+                    else -> stringResource(R.string.profiles_saved_many_subtitle, count)
                 },
             )
         }
@@ -183,11 +185,11 @@ internal fun ProfilesScreen(
                             }
                         }
                         Text(
-                            text = "No Saved Profiles",
+                            text = stringResource(R.string.profiles_empty_title),
                             style = MaterialTheme.typography.titleMedium,
                         )
                         Text(
-                            text = "Configure your server in Home or Settings, then save it here for one-tap switching.",
+                            text = stringResource(R.string.profiles_empty_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -237,7 +239,7 @@ internal fun ProfilesScreen(
                             val endpoint = if (entry.hostname.isNotBlank()) {
                                 "${entry.hostname}:${entry.port}"
                             } else {
-                                "No hostname"
+                                stringResource(R.string.profiles_no_hostname)
                             }
                             val userText = if (entry.username.isNotBlank()) " • ${entry.username}" else ""
                             Text(
@@ -283,6 +285,17 @@ private fun ProfileDetailDialog(
     onLoad: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val localizedSummary = if (entry.profile != null) {
+        stringResource(
+            R.string.profiles_summary_template,
+            entry.hostname.ifBlank { "—" },
+            entry.username.ifBlank { "—" },
+            entry.port,
+        )
+    } else {
+        stringResource(R.string.profiles_invalid_data)
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
@@ -300,7 +313,7 @@ private fun ProfileDetailDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = entry.summary,
+                        text = localizedSummary,
                         style = MonoTechnicalStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(14.dp),
@@ -318,7 +331,7 @@ private fun ProfileDetailDialog(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Delete Profile")
+                    Text(stringResource(R.string.profiles_delete))
                 }
             }
         },
@@ -327,12 +340,12 @@ private fun ProfileDetailDialog(
                 enabled = entry.profile != null,
                 onClick = onLoad,
             ) {
-                Text("Load")
+                Text(stringResource(R.string.action_load))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )

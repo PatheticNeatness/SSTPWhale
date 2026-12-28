@@ -4,10 +4,10 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -16,7 +16,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.res.stringResource
 import androidx.preference.PreferenceManager
+import kittoku.osc.R
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.ui.screen.AppsScreen
 import kittoku.osc.ui.screen.LogViewerScreen
@@ -34,7 +36,7 @@ internal const val EXTRA_KEY_TYPE = "TYPE"
 internal const val EXTRA_KEY_CERT = "CERT"
 internal const val EXTRA_KEY_FILENAME = "FILENAME"
 
-class BlankActivity : ComponentActivity() {
+class BlankActivity : AppCompatActivity() {
     private val saveCertLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
@@ -49,9 +51,9 @@ class BlankActivity : ComponentActivity() {
                                 buffered.flush()
                             }
                         }
-                        Toast.makeText(this, "Certificate saved", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, getString(R.string.msg_cert_saved), Toast.LENGTH_SHORT).show()
                     } catch (_: Exception) {
-                        Toast.makeText(this, "Failed to save certificate", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, getString(R.string.msg_cert_save_failed), Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -110,12 +112,12 @@ class BlankActivity : ComponentActivity() {
                         Scaffold(
                             topBar = {
                                 TopAppBar(
-                                    title = { Text("Profiles") },
+                                    title = { Text(stringResource(R.string.nav_profiles)) },
                                     navigationIcon = {
                                         IconButton(onClick = { finish() }) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                                contentDescription = "Back",
+                                                contentDescription = stringResource(R.string.cd_back),
                                             )
                                         }
                                     },
@@ -129,16 +131,28 @@ class BlankActivity : ComponentActivity() {
                                 onRequestExportProfile = { finish() },
                                 onLoadProfile = { entry ->
                                     if (store.loadProfile(entry)) {
-                                        Toast.makeText(this, "PROFILE LOADED", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            this,
+                                            getString(R.string.msg_profile_loaded_toast),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                         setResult(Activity.RESULT_OK)
                                         finish()
                                     } else {
-                                        Toast.makeText(this, "INVALID PROFILE", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            this,
+                                            getString(R.string.msg_invalid_profile),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
                                     }
                                 },
                                 onDeleteProfile = { entry ->
                                     store.deleteProfile(entry.key)
-                                    Toast.makeText(this, "PROFILE DELETED", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(
+                                        this,
+                                        getString(R.string.msg_profile_deleted_toast),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
                                 },
                                 contentPadding = innerPadding,
                             )

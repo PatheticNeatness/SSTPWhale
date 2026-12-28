@@ -48,11 +48,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kittoku.osc.R
 
 @Composable
 internal fun ExpressiveSectionHeader(
@@ -408,7 +410,9 @@ internal fun TextSettingDialog(
                                     } else {
                                         Icons.Rounded.Visibility
                                     },
-                                    contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                    contentDescription = stringResource(
+                                        if (passwordVisible) R.string.cd_hide_password else R.string.cd_show_password,
+                                    ),
                                 )
                             }
                         }
@@ -420,12 +424,12 @@ internal fun TextSettingDialog(
         },
         confirmButton = {
             Button(onClick = { onConfirm(if (multiline) value.trim() else value) }) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
@@ -490,12 +494,12 @@ internal fun IntSettingDialog(
                 enabled = isValid,
                 onClick = { parsed?.let(onConfirm) },
             ) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
@@ -554,7 +558,7 @@ internal fun SingleSelectDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close")
+                Text(stringResource(R.string.action_close))
             }
         },
     )
@@ -591,7 +595,7 @@ internal fun MultiSelectDialog(
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(
-                    text = "${selected.size} of ${options.size} selected",
+                    text = stringResource(R.string.label_selected_of_total, selected.size, options.size),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -606,14 +610,17 @@ internal fun MultiSelectDialog(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                         shape = MaterialTheme.shapes.large,
-                        placeholder = { Text("Filter items…") },
+                        placeholder = { Text(stringResource(R.string.hint_filter_items)) },
                         leadingIcon = {
                             Icon(Icons.Rounded.Search, contentDescription = null)
                         },
                         trailingIcon = if (query.isNotEmpty()) {
                             {
                                 IconButton(onClick = { query = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = "Clear filter")
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.cd_clear_filter),
+                                    )
                                 }
                             }
                         } else {
@@ -628,13 +635,13 @@ internal fun MultiSelectDialog(
                             onClick = { selected = selected + filtered },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Select shown")
+                            Text(stringResource(R.string.action_select_shown))
                         }
                         TextButton(
                             onClick = { selected = selected - filtered.toSet() },
                             modifier = Modifier.weight(1f),
                         ) {
-                            Text("Clear shown")
+                            Text(stringResource(R.string.action_clear_shown))
                         }
                     }
                 }
@@ -678,12 +685,12 @@ internal fun MultiSelectDialog(
         },
         confirmButton = {
             Button(onClick = { onConfirm(selected) }) {
-                Text("Apply")
+                Text(stringResource(R.string.action_apply))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
@@ -702,14 +709,14 @@ internal fun SaveProfileDialog(
         shape = MaterialTheme.shapes.extraLarge,
         title = {
             Text(
-                text = "Save Profile",
+                text = stringResource(R.string.dialog_save_profile_title),
                 style = MaterialTheme.typography.headlineSmall,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Enter a profile name. If left blank, the current hostname will be used. Existing profiles with the same name will be overwritten.",
+                    text = stringResource(R.string.dialog_save_profile_message),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -719,8 +726,10 @@ internal fun SaveProfileDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = MaterialTheme.shapes.medium,
-                    label = { Text("Profile Name") },
-                    placeholder = { Text(defaultHostname.ifEmpty { "My SSTPWhale Profile" }) },
+                    label = { Text(stringResource(R.string.dialog_save_profile_label)) },
+                    placeholder = {
+                        Text(defaultHostname.ifEmpty { stringResource(R.string.dialog_save_profile_placeholder) })
+                    },
                 )
             }
         },
@@ -729,12 +738,12 @@ internal fun SaveProfileDialog(
                 enabled = name.isNotBlank() || defaultHostname.isNotBlank(),
                 onClick = { onConfirm(name) },
             ) {
-                Text("Save")
+                Text(stringResource(R.string.action_save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(R.string.action_cancel))
             }
         },
     )
@@ -747,7 +756,7 @@ internal fun ConfirmActionDialog(
     confirmLabel: String,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
-    dismissLabel: String = "Cancel",
+    dismissLabel: String = stringResource(R.string.action_cancel),
     icon: ImageVector? = null,
 ) {
     AlertDialog(

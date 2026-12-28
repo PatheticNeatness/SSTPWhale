@@ -11,6 +11,7 @@ import kittoku.osc.unit.ppp.auth.PAPAuthenticateNak
 import kittoku.osc.unit.ppp.auth.PAP_CODE_AUTHENTICATE_ACK
 import kittoku.osc.unit.ppp.auth.PAP_CODE_AUTHENTICATE_NAK
 import kittoku.osc.unit.sstp.SSTP_PACKET_TYPE_DATA
+import kittoku.osc.ui.locale.AppLanguage
 import kittoku.osc.update.AppUpdater
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -114,5 +115,15 @@ class AuditRegressionTest {
         assertTrue(AppUpdater.isNewerVersion("v2.0.0", "1.12.0"))
         assertFalse(AppUpdater.isNewerVersion("1.12.0", "1.12.0"))
         assertFalse(AppUpdater.isNewerVersion("1.11.9", "1.12.0"))
+    }
+
+    @Test
+    fun appLanguageTagMappingWorks() {
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag(""))
+        assertEquals(AppLanguage.SYSTEM, AppLanguage.fromTag(null))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag("en"))
+        assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag("en-US"))
+        assertEquals(AppLanguage.RUSSIAN, AppLanguage.fromTag("ru"))
+        assertEquals(AppLanguage.RUSSIAN, AppLanguage.fromTag("ru-RU"))
     }
 }

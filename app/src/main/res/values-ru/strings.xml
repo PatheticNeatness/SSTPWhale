@@ -1,0 +1,405 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SSTPWhale</string>
+
+    <!-- Navigation & Common -->
+    <string name="nav_home">Главная</string>
+    <string name="nav_profiles">Профили</string>
+    <string name="nav_settings">Настройки</string>
+    <string name="cd_back">Назад</string>
+    <string name="cd_back_to_settings">Назад к настройкам</string>
+    <string name="cd_more_options">Ещё</string>
+    <string name="cd_clear_search">Очистить поиск</string>
+    <string name="cd_clear_filter">Сбросить фильтр</string>
+    <string name="cd_show_password">Показать пароль</string>
+    <string name="cd_hide_password">Скрыть пароль</string>
+
+    <string name="action_save">Сохранить</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_close">Закрыть</string>
+    <string name="action_apply">Применить</string>
+    <string name="action_proceed">Продолжить</string>
+    <string name="action_reload">Сбросить</string>
+    <string name="action_load">Загрузить</string>
+    <string name="action_later">Позже</string>
+    <string name="action_github">GitHub</string>
+    <string name="action_select_shown">Выбрать все</string>
+    <string name="action_clear_shown">Снять выбор</string>
+    <string name="hint_filter_items">Поиск…</string>
+    <string name="label_selected_of_total">Выбрано %1$d из %2$d</string>
+
+    <!-- Language -->
+    <string name="language_system">Как в системе</string>
+    <string name="language_english">English</string>
+    <string name="language_russian">Русский</string>
+    <string name="setting_language_title">Язык</string>
+    <string name="dialog_language_title">Язык приложения</string>
+
+    <!-- Top bar menu & main dialogs -->
+    <string name="menu_save_profile">Сохранить профиль</string>
+    <string name="menu_import_profile">Импорт профиля</string>
+    <string name="menu_export_profile">Экспорт профиля</string>
+    <string name="menu_reload_defaults">Сбросить настройки</string>
+
+    <string name="dialog_save_profile_title">Сохранить профиль</string>
+    <string name="dialog_save_profile_message">Введите название профиля. Если оставить поле пустым, будет использован адрес сервера. Профиль с таким же названием будет перезаписан.</string>
+    <string name="dialog_save_profile_label">Название профиля</string>
+    <string name="dialog_save_profile_placeholder">Мой профиль SSTPWhale</string>
+
+    <string name="dialog_export_title">Экспорт профиля</string>
+    <string name="dialog_export_message">Пароль также будет экспортирован в открытом виде. Если вы не хотите этого, очистите поле «Пароль» перед экспортом.</string>
+
+    <string name="dialog_reload_title">Сбросить настройки</string>
+    <string name="dialog_reload_message">Вы уверены, что хотите сбросить все текущие настройки до значений по умолчанию?</string>
+
+    <!-- Snackbars & toasts -->
+    <string name="msg_profile_imported">Профиль импортирован</string>
+    <string name="msg_import_failed_invalid">Ошибка импорта: некорректный файл профиля</string>
+    <string name="msg_import_failed_read">Ошибка импорта: не удалось прочитать файл</string>
+    <string name="msg_profile_exported">Профиль экспортирован</string>
+    <string name="msg_export_failed_write">Ошибка экспорта: не удалось записать файл</string>
+    <string name="msg_cert_dir_updated">Папка сертификатов обновлена</string>
+    <string name="msg_cert_dir_cleared">Папка сертификатов очищена</string>
+    <string name="msg_log_dir_updated">Папка логов обновлена</string>
+    <string name="msg_log_dir_cleared">Папка логов очищена</string>
+    <string name="msg_invalid_setting">Некорректная настройка: %1$s</string>
+    <string name="msg_loaded_profile">Загружен профиль «%1$s»</string>
+    <string name="msg_invalid_profile">Некорректный профиль</string>
+    <string name="msg_deleted_profile">Удалён профиль «%1$s»</string>
+    <string name="msg_saved_profile">Сохранён профиль «%1$s»</string>
+    <string name="msg_defaults_reloaded">Настройки сброшены</string>
+    <string name="msg_up_to_date">Установлена последняя версия SSTPWhale v%1$s</string>
+    <string name="msg_update_check_failed">Ошибка проверки обновлений: %1$s</string>
+    <string name="msg_cert_saved">Сертификат сохранён</string>
+    <string name="msg_cert_save_failed">Не удалось сохранить сертификат</string>
+    <string name="msg_profile_loaded_toast">Профиль загружен</string>
+    <string name="msg_profile_deleted_toast">Профиль удалён</string>
+    <string name="msg_log_copied">Журнал скопирован в буфер обмена</string>
+    <string name="msg_log_copied_lines">Скопировано строк: %1$d</string>
+    <string name="msg_log_cleared">Журнал очищен</string>
+
+    <!-- Home Screen -->
+    <string name="home_update_available">Доступна SSTPWhale v%1$s</string>
+    <string name="home_update_subtitle">Нажмите, чтобы посмотреть изменения и обновиться</string>
+    <string name="home_status_connected">Туннель активен</string>
+    <string name="home_status_connecting">Подключение…</string>
+    <string name="home_status_disconnected">Отключено</string>
+    <string name="home_enter_hostname">Укажите адрес сервера для подключения</string>
+    <string name="home_download">Загрузка</string>
+    <string name="home_upload">Отдача</string>
+    <string name="home_total">Всего %1$s</string>
+    <string name="home_btn_disconnect">Отключить VPN</string>
+    <string name="home_btn_cancel">Отменить подключение</string>
+    <string name="home_btn_connect">Подключить VPN</string>
+
+    <string name="home_credentials_title">Данные сервера</string>
+    <string name="home_credentials_subtitle">Адрес SSTP-сервера и учётная запись</string>
+    <string name="home_hostname">Адрес сервера</string>
+    <string name="home_hostname_not_configured">Не указан</string>
+    <string name="home_username">Имя пользователя</string>
+    <string name="home_password">Пароль</string>
+    <string name="value_not_entered">Не указано</string>
+
+    <string name="home_session_active">Активная сессия</string>
+    <string name="home_session_handshake">Установка соединения</string>
+    <string name="home_session_overview">Обзор сессии</string>
+    <string name="home_session_active_subtitle">Параметры SSL/TLS, IP, DNS и маршрутизации</string>
+    <string name="home_session_handshake_subtitle">Согласование слоёв SSTP и PPP</string>
+    <string name="home_session_overview_subtitle">Сводка текущих параметров профиля</string>
+    <string name="home_no_connection">Соединение не установлено</string>
+    <string name="home_telemetry_ssl">Параметры SSL / TLS</string>
+    <string name="home_telemetry_ip">Назначенный IP-адрес</string>
+    <string name="home_telemetry_dns">DNS-сервер</string>
+    <string name="home_telemetry_routing">Маршрутизация</string>
+    <string name="home_connecting_to">Установка SSTP-туннеля к %1$s:%2$d…</string>
+    <string name="home_readiness_intro">Нет активного подключения. Параметры для следующей сессии:</string>
+    <string name="home_pill_port">Порт %1$d</string>
+    <string name="home_pill_ssl">SSL %1$s</string>
+    <string name="home_pill_ssl_timeout">Таймаут SSL %1$d с</string>
+    <string name="home_pill_no_ip">Без IP</string>
+    <string name="home_pill_mtu">MTU %1$d</string>
+    <string name="home_pill_mtu_mss">MTU %1$d • TCP MSS</string>
+    <string name="home_pill_proxy">HTTP-прокси</string>
+    <string name="home_pill_proxy_endpoint">Прокси: %1$s:%2$d</string>
+    <string name="home_pill_allowed_apps">Разрешено прил.: %1$d</string>
+    <string name="home_pill_disallowed_apps">Исключено прил.: %1$d</string>
+    <string name="home_pill_reconnect">Автоповтор (%1$d×)</string>
+
+    <string name="home_log_title">Журнал подключения</string>
+    <string name="home_log_empty_subtitle">Диагностика появится здесь при подключении</string>
+    <string name="home_log_count_subtitle">Записано событий: %1$d</string>
+    <string name="home_log_empty_hint">Записей пока нет. Нажмите «Подключить VPN», чтобы увидеть события SSL, DNS, TCP и PPP.</string>
+    <string name="home_log_open_viewer">Открыть журнал</string>
+    <string name="cd_copy_log">Копировать журнал</string>
+    <string name="cd_clear_log">Очистить журнал</string>
+    <string name="label_allowed_apps">Разрешённые приложения</string>
+    <string name="label_disallowed_apps">Исключённые приложения</string>
+
+    <!-- Profiles Screen -->
+    <string name="profiles_management_title">Управление профилями</string>
+    <string name="profiles_management_desc">Сохраняйте активные настройки SSTP на устройстве или переносите JSON-профили между устройствами.</string>
+    <string name="profiles_save_current">Сохранить текущий профиль</string>
+    <string name="profiles_import_json">Импорт JSON</string>
+    <string name="profiles_export_json">Экспорт JSON</string>
+    <string name="profiles_saved_title">Сохранённые профили</string>
+    <string name="profiles_saved_empty_subtitle">Локальные профили пока не сохранены</string>
+    <string name="profiles_saved_one_subtitle">1 сохранённая конфигурация</string>
+    <string name="profiles_saved_many_subtitle">Сохранённых конфигураций: %1$d</string>
+    <string name="profiles_empty_title">Нет сохранённых профилей</string>
+    <string name="profiles_empty_desc">Настройте сервер на вкладке «Главная» или в «Настройках» и сохраните профиль здесь для быстрого переключения.</string>
+    <string name="profiles_no_hostname">Без адреса</string>
+    <string name="profiles_delete">Удалить профиль</string>
+    <string name="profiles_invalid_data">Некорректные данные профиля</string>
+    <string name="profiles_summary_template">[Адрес сервера]\n%1$s\n\n[Имя пользователя]\n%2$s\n\n[Порт]\n%3$s</string>
+
+    <!-- Settings Hub & Categories -->
+    <string name="settings_hub_tunnel_title">Туннель и сеть</string>
+    <string name="settings_hub_tunnel_subtitle">Выберите раздел для настройки параметров</string>
+    <string name="settings_hub_app_title">Приложение и обновления</string>
+
+    <string name="settings_cat_tls_title">TLS и безопасность</string>
+    <string name="settings_cat_tls_subtitle">Порт, таймаут, версия протокола, сертификаты, шифры и SNI</string>
+    <string name="settings_cat_proxy_title">HTTP-прокси</string>
+    <string name="settings_cat_proxy_subtitle">Адрес HTTP CONNECT-прокси и авторизация</string>
+    <string name="settings_cat_ppp_title">PPP и протокол</string>
+    <string name="settings_cat_ppp_subtitle">MRU, MTU, коррекция TCP MSS, аутентификация и IPv4/IPv6</string>
+    <string name="settings_cat_routing_title">DNS и маршрутизация</string>
+    <string name="settings_cat_routing_subtitle">DNS-серверы, маршруты и правила по приложениям</string>
+    <string name="settings_cat_reliability_title">Переподключение и диагностика</string>
+    <string name="settings_cat_reliability_subtitle">Автоповтор, просмотр журнала и сохранение логов</string>
+
+    <!-- Settings Hub dynamic summaries -->
+    <string name="summary_port">Порт %1$d</string>
+    <string name="summary_timeout_short">Таймаут %1$d с</string>
+    <string name="summary_verify_off">Без проверки</string>
+    <string name="summary_custom_ca">Свой CA</string>
+    <string name="summary_ciphers_count">Шифров: %1$d</string>
+    <string name="summary_custom_sni">Свой SNI</string>
+    <string name="summary_disabled">Отключено</string>
+    <string name="summary_no_host">Без адреса</string>
+    <string name="summary_authenticated">%1$s • Авторизация</string>
+    <string name="summary_static_ip">Статич. IP</string>
+    <string name="summary_dns_custom">DNS %1$s</string>
+    <string name="summary_dns_server">DNS сервера</string>
+    <string name="summary_dns_none">Без DNS</string>
+    <string name="summary_default_route">Маршрут по умолч.</string>
+    <string name="summary_private_lan">Локальные сети</string>
+    <string name="summary_custom_routes_short">Своих: %1$d</string>
+    <string name="summary_reconnect_on">Повтор %1$d× / %2$d с</string>
+    <string name="summary_reconnect_off">Автоповтор выкл.</string>
+    <string name="summary_log_on">Журнал вкл.</string>
+    <string name="summary_log_on_count">Журнал вкл. (%1$d)</string>
+    <string name="summary_log_off">Журнал выкл.</string>
+
+    <!-- Settings Submenu: TLS & Security -->
+    <string name="settings_sec_transport">Транспорт</string>
+    <string name="settings_sec_transport_sub">Порт сервера, таймаут рукопожатия и версия TLS</string>
+    <string name="setting_ssl_port">Номер порта</string>
+    <string name="setting_ssl_timeout">Таймаут (сек.)</string>
+    <string name="setting_ssl_version">Версия SSL/TLS</string>
+    <string name="setting_ssl_verify">Проверять имя хоста</string>
+    <string name="setting_ssl_verify_sub">Сверять имя хоста с сертификатом сервера</string>
+
+    <string name="settings_sec_certs">Сертификаты, шифры и SNI</string>
+    <string name="settings_sec_certs_sub">Доверенные CA, список шифров и пользовательский SNI</string>
+    <string name="setting_ssl_specify_cert">Указать доверенные сертификаты</string>
+    <string name="setting_ssl_select_cert">Выбрать папку с сертификатами</string>
+    <string name="setting_no_dir_selected">Папка не выбрана</string>
+    <string name="setting_ssl_select_suites_toggle">Использовать только выбранные шифры</string>
+    <string name="setting_ssl_select_suites">Выбрать наборы шифров</string>
+    <string name="setting_suites_none">Шифры не выбраны</string>
+    <string name="setting_suites_one">Выбран 1 набор шифров</string>
+    <string name="setting_suites_many">Выбрано наборов шифров: %1$d</string>
+    <string name="setting_ssl_custom_sni_toggle">Использовать свой SNI</string>
+    <string name="setting_ssl_custom_sni">Имя хоста SNI</string>
+
+    <!-- Settings Submenu: HTTP Proxy -->
+    <string name="settings_sec_proxy">HTTP CONNECT-прокси</string>
+    <string name="settings_sec_proxy_sub">Туннелирование SSTP через вышестоящий HTTP-прокси</string>
+    <string name="setting_proxy_enable">Использовать HTTP-прокси</string>
+    <string name="setting_proxy_host">Адрес прокси-сервера</string>
+    <string name="setting_proxy_port">Порт прокси-сервера</string>
+    <string name="setting_proxy_user">Логин прокси (необязательно)</string>
+    <string name="setting_proxy_pass">Пароль прокси (необязательно)</string>
+
+    <!-- Settings Submenu: PPP & Protocol -->
+    <string name="settings_sec_ppp_framing">Кадры и TCP MSS</string>
+    <string name="settings_sec_ppp_framing_sub">MRU, размер MTU и автоматическая коррекция TCP MSS</string>
+    <string name="setting_ppp_mru">MRU</string>
+    <string name="setting_ppp_mtu">Размер MTU</string>
+    <string name="setting_bytes_value">%1$d байт</string>
+    <string name="setting_tcp_mss">Коррекция TCP MSS</string>
+    <string name="setting_tcp_mss_on">Ограничение TCP SYN/SYN-ACK: %1$d Б (IPv4) / %2$d Б (IPv6)</string>
+    <string name="setting_tcp_mss_off">Автоматически ограничивать TCP MSS под MTU (%1$d Б)</string>
+
+    <string name="settings_sec_ppp_auth">Аутентификация</string>
+    <string name="settings_sec_ppp_auth_sub">Разрешённые протоколы PPP и таймаут</string>
+    <string name="setting_ppp_auth_protocols">Протоколы аутентификации</string>
+    <string name="setting_ppp_auth_none">Протоколы не выбраны</string>
+    <string name="setting_ppp_auth_timeout">Таймаут аутентификации (сек.)</string>
+
+    <string name="settings_sec_ppp_network">Сетевой протокол (IPCP)</string>
+    <string name="settings_sec_ppp_network_sub">Согласование IPv4 / IPv6 и статический IP-адрес</string>
+    <string name="setting_ppp_ipv4">Включить IPv4</string>
+    <string name="setting_ppp_static_ipv4_toggle">Запрашивать статический IPv4</string>
+    <string name="setting_ppp_static_ipv4">Статический IPv4-адрес</string>
+    <string name="setting_ppp_ipv6">Включить IPv6</string>
+
+    <!-- Settings Submenu: DNS & Routing -->
+    <string name="settings_sec_dns">DNS-сервер</string>
+    <string name="settings_sec_dns_sub">DNS от сервера или собственный резолвер</string>
+    <string name="setting_dns_request">Запрашивать адрес DNS-сервера</string>
+    <string name="setting_dns_custom_toggle">Использовать свой DNS-сервер</string>
+    <string name="setting_dns_custom">Адрес своего DNS-сервера</string>
+
+    <string name="settings_sec_routing">IP-маршрутизация</string>
+    <string name="settings_sec_routing_sub">Маршрут по умолчанию, частные сети и CIDR-правила</string>
+    <string name="setting_route_default">Добавить маршрут по умолчанию</string>
+    <string name="setting_route_private">Маршрутизировать частные/локальные сети</string>
+    <string name="setting_route_custom_toggle">Добавить свои маршруты</string>
+    <string name="setting_route_custom">Настроить маршруты</string>
+    <string name="setting_route_custom_count">Правил маршрутизации: %1$d</string>
+
+    <string name="settings_sec_apps">VPN по приложениям</string>
+    <string name="settings_sec_apps_sub">Выберите, какие приложения идут через VPN или в обход</string>
+    <string name="setting_route_apps_toggle">Включить правила по приложениям</string>
+    <string name="setting_route_apps_select">Выбрать приложения</string>
+    <string name="setting_apps_none_allowed">Разрешённых приложений нет</string>
+    <string name="setting_apps_one_allowed">Разрешено 1 приложение</string>
+    <string name="setting_apps_many_allowed">Разрешено приложений: %1$d</string>
+    <string name="setting_apps_none_disallowed">Исключённых приложений нет</string>
+    <string name="setting_apps_one_disallowed">Исключено 1 приложение</string>
+    <string name="setting_apps_many_disallowed">Исключено приложений: %1$d</string>
+
+    <!-- Settings Submenu: Reconnection & Diagnostics -->
+    <string name="settings_sec_reconnect">Автопереподключение</string>
+    <string name="settings_sec_reconnect_sub">Автоматические повторы при обрыве соединения</string>
+    <string name="setting_reconnect_enable">Включить переподключение</string>
+    <string name="setting_reconnect_count">Количество попыток</string>
+    <string name="setting_reconnect_attempts">Попыток: %1$d</string>
+    <string name="setting_reconnect_interval">Интервал повтора (сек.)</string>
+
+    <string name="settings_sec_log">Журнал подключения</string>
+    <string name="settings_sec_log_sub">Просмотр диагностики в реальном времени и экспорт в файл</string>
+    <string name="setting_log_save">Записывать журнал</string>
+    <string name="setting_log_save_sub">Сохранять диагностические события для встроенного просмотрщика</string>
+    <string name="setting_log_viewer">Открыть журнал</string>
+    <string name="setting_log_entries_none">Записей пока нет</string>
+    <string name="setting_log_entries_one">1 запись</string>
+    <string name="setting_log_entries_many">Записей: %1$d</string>
+    <string name="setting_log_dir">Папка для сохранения логов (необязательно)</string>
+    <string name="setting_log_dir_inapp">Только в приложении — нажмите, чтобы сохранять .txt</string>
+
+    <!-- Settings Hub: Updates & Project -->
+    <string name="setting_check_updates">Проверить обновления</string>
+    <string name="setting_updates_checking">Проверка релизов на GitHub…</string>
+    <string name="setting_updates_available">Доступно обновление: v%1$s (текущая v%2$s)</string>
+    <string name="setting_updates_current">Текущая версия: v%1$s</string>
+    <string name="setting_github_repo">Репозиторий SSTPWhale на GitHub</string>
+    <string name="setting_reload_defaults">Сбросить настройки</string>
+    <string name="setting_reload_defaults_sub">Вернуть все текущие параметры к значениям по умолчанию</string>
+
+    <!-- Settings Dialog hints & notices -->
+    <string name="dialog_ssl_timeout_title">Таймаут SSL (сек.)</string>
+    <string name="hint_port_range">Допустимый диапазон: 1 – 65535 (по умолчанию %1$d)</string>
+    <string name="hint_ssl_timeout_range">Допустимый диапазон: 1 – 300 секунд (по умолчанию 10 с)</string>
+    <string name="hint_mru_range">Допустимый диапазон: %1$d – %2$d</string>
+    <string name="hint_mtu_range">Допустимый диапазон: %1$d – %2$d (IPv4 MSS = MTU − 40)</string>
+    <string name="hint_auth_timeout_range">Допустимый диапазон: 1 – 300 секунд (по умолчанию 3 с)</string>
+    <string name="hint_dns_notice">ВНИМАНИЕ: пакеты к этому адресу будут направлены через VPN-туннель.</string>
+    <string name="hint_routes_notice">Введите по одному CIDR-блоку на строку (например, 10.0.0.0/8).</string>
+    <string name="hint_reconnect_count_range">Допустимый диапазон: 1 – 100 попыток (по умолчанию 3)</string>
+    <string name="hint_reconnect_interval_range">Допустимый диапазон: 1 – 3600 секунд (по умолчанию 10 с)</string>
+
+    <!-- Apps Screen -->
+    <string name="apps_title">Маршрутизация по приложениям</string>
+    <string name="apps_selected_count">Выбрано: %1$d</string>
+    <string name="apps_select_all">Выбрать все</string>
+    <string name="apps_unselect_all">Снять выбор</string>
+    <string name="apps_allowed">Разрешённые</string>
+    <string name="apps_disallowed">Исключённые</string>
+    <string name="apps_show_background">Показать фоновые приложения</string>
+    <string name="apps_show_background_sub">Включать системные службы и пакеты без ярлыка</string>
+    <string name="apps_search_hint">Поиск приложений…</string>
+    <string name="apps_loading">Загрузка списка приложений…</string>
+
+    <!-- Log Viewer Screen -->
+    <string name="log_viewer_title">Журнал сессии</string>
+    <string name="log_entries_none">Нет записей</string>
+    <string name="log_entries_one">1 запись</string>
+    <string name="log_entries_many">Записей: %1$d</string>
+    <string name="log_filter_hint">Фильтр сообщений…</string>
+    <string name="log_chip_errors">Только ошибки</string>
+    <string name="log_chip_autoscroll">Автопрокрутка</string>
+    <string name="log_empty_title">Журнал пуст</string>
+    <string name="log_empty_match_title">Ничего не найдено</string>
+    <string name="log_empty_desc">Подключитесь к SSTP-серверу, чтобы видеть события DNS, TCP, TLS, HTTP и PPP в реальном времени.</string>
+    <string name="log_empty_match_desc">Попробуйте очистить фильтр поиска или отключить «Только ошибки».</string>
+    <string name="cd_copy_all_logs">Копировать весь журнал</string>
+    <string name="cd_clear_logs">Очистить журнал</string>
+
+    <!-- Update Dialog -->
+    <string name="update_dialog_title">Доступно обновление</string>
+    <string name="update_downloading_pct">Загрузка APK… %1$d%%</string>
+    <string name="update_downloading">Загрузка APK…</string>
+    <string name="update_install_permission_notice">Разрешите SSTPWhale установку приложений из неизвестных источников в настройках Android, затем нажмите «Установить APK».</string>
+    <string name="update_btn_install">Установить APK</string>
+    <string name="update_btn_open_settings">Открыть настройки</string>
+    <string name="update_btn_download_install">Скачать и установить</string>
+    <string name="update_btn_downloading">Загрузка…</string>
+    <string name="update_btn_open_release">Открыть релиз</string>
+    <string name="update_download_failed">Ошибка загрузки: %1$s</string>
+
+    <!-- VPN Service Notifications -->
+    <string name="notif_channel_status">Статус VPN-подключения</string>
+    <string name="notif_channel_status_desc">Текущий статус VPN и скорость передачи данных</string>
+    <string name="notif_channel_error">Ошибки подключения</string>
+    <string name="notif_channel_error_desc">Беззвучные уведомления об ошибках подключения</string>
+    <string name="notif_channel_reconnect">Статус переподключения</string>
+    <string name="notif_channel_reconnect_desc">Беззвучные уведомления об автопереподключении</string>
+    <string name="notif_channel_cert">Недоверенные сертификаты</string>
+    <string name="notif_channel_cert_desc">Загрузка недоверенных сертификатов сервера</string>
+
+    <string name="notif_connecting_title">Подключение…</string>
+    <string name="notif_connecting_text">Установка SSTP-туннеля к %1$s</string>
+    <string name="notif_negotiating_text">Согласование SSTP-туннеля с %1$s</string>
+    <string name="notif_connected_title">Подключено • %1$s</string>
+    <string name="notif_connected_subtext">Подключено</string>
+    <string name="notif_connected_stats">↓ %1$s  ↑ %2$s  •  Всего ↓ %3$s  ↑ %4$s</string>
+    <string name="notif_reconnecting_title">Переподключение…</string>
+    <string name="notif_reconnecting_text">Повтор %1$s (осталось %2$d)</string>
+    <string name="notif_reconnecting_header">Переподключение</string>
+    <string name="notif_error_header">Ошибка подключения</string>
+    <string name="notif_action_disconnect">Отключить</string>
+    <string name="notif_cert_title">Можно скачать недоверенный сертификат сервера</string>
+    <string name="notif_cert_text">ВНИМАНИЕ: доверие неизвестным сертификатам может снизить безопасность устройства</string>
+
+    <!-- Preference Validation Errors -->
+    <string name="err_hostname_missing">Не указан адрес сервера</string>
+    <string name="err_hostname_invalid">Адрес сервера не должен содержать пробелы или управляющие символы</string>
+    <string name="err_ssl_port_range">Порт должен быть в диапазоне 1–65535</string>
+    <string name="err_ssl_timeout_range">Таймаут SSL должен быть от 1 до 300 секунд</string>
+    <string name="err_cert_needs_ssl_version">Для выбора доверенных сертификатов необходимо указать версию SSL/TLS</string>
+    <string name="err_cert_dir_missing">Не выбрана папка с сертификатами</string>
+    <string name="err_ciphers_empty">Не выбран ни один набор шифров</string>
+    <string name="err_sni_api_level">Пользовательский SNI требует Android 7.0 (API 24) или выше</string>
+    <string name="err_sni_blank">Имя хоста SNI не может быть пустым</string>
+    <string name="err_sni_invalid">Имя хоста SNI содержит недопустимые символы</string>
+    <string name="err_proxy_host_missing">Не указан адрес прокси-сервера</string>
+    <string name="err_proxy_host_invalid">Адрес прокси-сервера содержит недопустимые символы</string>
+    <string name="err_proxy_port_range">Порт прокси должен быть в диапазоне 1–65535</string>
+    <string name="err_mru_range">Значение MRU вне диапазона %1$d–%2$d</string>
+    <string name="err_mtu_range">Значение MTU вне диапазона %1$d–%2$d</string>
+    <string name="err_no_ip_protocol">Не включён ни один сетевой протокол (IPv4/IPv6)</string>
+    <string name="err_static_ipv4_missing">Не указан статический IPv4-адрес</string>
+    <string name="err_static_ipv4_invalid">Некорректный статический IPv4-адрес: %1$s</string>
+    <string name="err_no_auth_protocol">Не выбран ни один протокол аутентификации</string>
+    <string name="err_auth_timeout_range">Таймаут аутентификации PPP должен быть не менее 1 секунды</string>
+    <string name="err_custom_dns_missing">Не указан адрес своего DNS-сервера</string>
+    <string name="err_custom_dns_invalid">Некорректный адрес DNS-сервера: %1$s</string>
+    <string name="err_route_format">Некорректный формат маршрута: %1$s</string>
+    <string name="err_route_prefix">Некорректный префикс маршрута: %1$s</string>
+    <string name="err_route_invalid">Некорректный маршрут: %1$s</string>
+    <string name="err_reconnect_count">Количество попыток должно быть положительным числом</string>
+    <string name="err_reconnect_interval">Интервал переподключения должен быть не менее 1 секунды</string>
+</resources>

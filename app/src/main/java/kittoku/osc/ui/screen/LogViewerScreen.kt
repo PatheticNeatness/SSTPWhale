@@ -52,7 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kittoku.osc.R
 import kittoku.osc.control.SessionLogEntry
 import kittoku.osc.control.SessionLogStore
 import kittoku.osc.ui.theme.MonoTechnicalStyle
@@ -105,14 +107,14 @@ internal fun LogViewerScreen(
                 title = {
                     Column {
                         Text(
-                            text = "Session Log",
+                            text = stringResource(R.string.log_viewer_title),
                             style = MaterialTheme.typography.titleLarge,
                         )
                         Text(
                             text = when (val count = filteredEntries.size) {
-                                0 -> "No entries"
-                                1 -> "1 entry"
-                                else -> "$count entries"
+                                0 -> stringResource(R.string.log_entries_none)
+                                1 -> stringResource(R.string.log_entries_one)
+                                else -> stringResource(R.string.log_entries_many, count)
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
@@ -123,7 +125,7 @@ internal fun LogViewerScreen(
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.cd_back),
                         )
                     }
                 },
@@ -133,13 +135,13 @@ internal fun LogViewerScreen(
                         onClick = {
                             copyLogsToClipboard(
                                 SessionLogStore.formatAll(filteredEntries),
-                                "Copied ${filteredEntries.size} log line(s)",
+                                context.getString(R.string.msg_log_copied_lines, filteredEntries.size),
                             )
                         },
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy all logs",
+                            contentDescription = stringResource(R.string.cd_copy_all_logs),
                         )
                     }
                     IconButton(
@@ -147,13 +149,13 @@ internal fun LogViewerScreen(
                         onClick = {
                             SessionLogStore.clear()
                             coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Log cleared")
+                                snackbarHostState.showSnackbar(context.getString(R.string.msg_log_cleared))
                             }
                         },
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.DeleteSweep,
-                            contentDescription = "Clear logs",
+                            contentDescription = stringResource(R.string.cd_clear_logs),
                         )
                     }
                 },
@@ -176,14 +178,17 @@ internal fun LogViewerScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 shape = MaterialTheme.shapes.extraLarge,
-                placeholder = { Text("Filter log messages…") },
+                placeholder = { Text(stringResource(R.string.log_filter_hint)) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null)
                 },
                 trailingIcon = if (searchQuery.isNotEmpty()) {
                     {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Clear filter")
+                            Icon(
+                                Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.cd_clear_filter),
+                            )
                         }
                     }
                 } else {
@@ -198,7 +203,7 @@ internal fun LogViewerScreen(
                 FilterChip(
                     selected = errorsOnly,
                     onClick = { errorsOnly = !errorsOnly },
-                    label = { Text("Errors only") },
+                    label = { Text(stringResource(R.string.log_chip_errors)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.ErrorOutline,
@@ -210,7 +215,7 @@ internal fun LogViewerScreen(
                 FilterChip(
                     selected = autoScroll,
                     onClick = { autoScroll = !autoScroll },
-                    label = { Text("Auto-scroll") },
+                    label = { Text(stringResource(R.string.log_chip_autoscroll)) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.VerticalAlignBottom,
@@ -253,15 +258,15 @@ internal fun LogViewerScreen(
                                 }
                             }
                             Text(
-                                text = if (entries.isEmpty()) "No Log Entries Yet" else "No Matching Entries",
+                                text = stringResource(
+                                    if (entries.isEmpty()) R.string.log_empty_title else R.string.log_empty_match_title,
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = if (entries.isEmpty()) {
-                                    "Connect to your SSTP server to see live DNS, TCP, TLS, HTTP, and PPP diagnostics here."
-                                } else {
-                                    "Try clearing your search filter or disabling Errors only."
-                                },
+                                text = stringResource(
+                                    if (entries.isEmpty()) R.string.log_empty_desc else R.string.log_empty_match_desc,
+                                ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

@@ -34,6 +34,7 @@ import kittoku.osc.preference.accessor.getURIPrefValue
 import kittoku.osc.preference.accessor.resetReconnectionLife
 import kittoku.osc.preference.accessor.setBooleanPrefValue
 import kittoku.osc.preference.accessor.setIntPrefValue
+import kittoku.osc.ui.locale.AppLanguageManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -246,6 +247,8 @@ internal class SstpVpnService : VpnService() {
         }
     }
 
+    private fun localizedRes() = AppLanguageManager.localizedContext(this)
+
     internal fun launchJobReconnect() {
         jobNotificationTicker?.cancel()
         VpnTrafficTracker.markDisconnected()
@@ -256,12 +259,17 @@ internal class SstpVpnService : VpnService() {
                     val life = it - 1
                     setIntPrefValue(life, OscPrefKey.RECONNECTION_LIFE, prefs)
 
+                    val loc = localizedRes()
                     val message = "Reconnection will be tried (LIFE = $life)"
-                    notifyMessage(message, NOTIFICATION_RECONNECT_ID, NOTIFICATION_RECONNECT_CHANNEL)
+                    notifyMessage(
+                        loc.getString(R.string.notif_reconnecting_text, currentHostnameLabel(), life),
+                        NOTIFICATION_RECONNECT_ID,
+                        NOTIFICATION_RECONNECT_CHANNEL,
+                    )
                     tryNotify(
                         buildStatusNotification(
-                            title = "Reconnecting…",
-                            text = "Retrying ${currentHostnameLabel()} ($life remaining)",
+                            title = loc.getString(R.string.notif_reconnecting_title),
+                            text = loc.getString(R.string.notif_reconnecting_text, currentHostnameLabel(), life),
                         ),
                         NOTIFICATION_DISCONNECT_ID,
                     )
@@ -270,10 +278,11 @@ internal class SstpVpnService : VpnService() {
 
                 delay(getIntPrefValue(OscPrefKey.RECONNECTION_INTERVAL, prefs) * 1000L)
 
+                val loc = localizedRes()
                 tryNotify(
                     buildStatusNotification(
-                        title = "Connecting…",
-                        text = "Negotiating SSTP tunnel to ${currentHostnameLabel()}",
+                        title = loc.getString(R.string.notif_connecting_title),
+                        text = loc.getString(R.string.notif_negotiating_text, currentHostnameLabel()),
                     ),
                     NOTIFICATION_DISCONNECT_ID,
                 )
@@ -287,6 +296,7 @@ internal class SstpVpnService : VpnService() {
 
     private fun ensureNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val loc = localizedRes()
             LEGACY_NOISY_CHANNELS.forEach { legacyId ->
                 notificationManager.deleteNotificationChannel(legacyId)
             }
@@ -294,40 +304,40 @@ internal class SstpVpnService : VpnService() {
             val channels = listOf(
                 NotificationChannel(
                     NOTIFICATION_DISCONNECT_CHANNEL,
-                    "VPN Connection Status",
+                    loc.getString(R.string.notif_channel_status),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Ongoing VPN status and live transfer speeds"
+                    description = loc.getString(R.string.notif_channel_status_desc)
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(false)
                 },
                 NotificationChannel(
                     NOTIFICATION_ERROR_CHANNEL,
-                    "Connection Errors",
+                    loc.getString(R.string.notif_channel_error),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Silent connection error alerts"
+                    description = loc.getString(R.string.notif_channel_error_desc)
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(false)
                 },
                 NotificationChannel(
                     NOTIFICATION_RECONNECT_CHANNEL,
-                    "Reconnection Status",
+                    loc.getString(R.string.notif_channel_reconnect),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Silent auto-reconnection updates"
+                    description = loc.getString(R.string.notif_channel_reconnect_desc)
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(false)
                 },
                 NotificationChannel(
                     NOTIFICATION_CERTIFICATE_CHANNEL,
-                    "Untrusted Certificates",
+                    loc.getString(R.string.notif_channel_cert),
                     NotificationManager.IMPORTANCE_LOW,
                 ).apply {
-                    description = "Download untrusted server certificates"
+                    description = loc.getString(R.string.notif_channel_cert_desc)
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(false)
@@ -339,7 +349,7 @@ internal class SstpVpnService : VpnService() {
 
     private fun currentHostnameLabel(): String {
         val host = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs).trim()
-        return host.ifEmpty { getString(R.string.app_name) }
+        return host.ifEmpty { localizedRes().getString(R.string.app_name) }
     }
 
     private fun createOpenAppIntent(): PendingIntent {
@@ -369,6 +379,7 @@ internal class SstpVpnService : VpnService() {
         subText: String? = null,
         connectedSinceMs: Long = 0L,
     ): Notification {
+        val loc = localizedRes()
         return NotificationCompat.Builder(this, NOTIFICATION_DISCONNECT_CHANNEL).apply {
             setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
             setContentTitle(title)
@@ -392,20 +403,25 @@ internal class SstpVpnService : VpnService() {
             setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             setContentIntent(createOpenAppIntent())
-            addAction(R.drawable.ic_baseline_close_24, "Disconnect", createDisconnectIntent())
+            addAction(
+                R.drawable.ic_baseline_close_24,
+                loc.getString(R.string.notif_action_disconnect),
+                createDisconnectIntent(),
+            )
         }.build()
     }
 
     private fun buildConnectedNotification(stats: VpnTrafficStats): Notification {
+        val loc = localizedRes()
         val downSpeed = VpnTrafficTracker.formatRate(stats.rxBytesPerSec)
         val upSpeed = VpnTrafficTracker.formatRate(stats.txBytesPerSec)
         val totalDown = VpnTrafficTracker.formatBytes(stats.totalRxBytes)
         val totalUp = VpnTrafficTracker.formatBytes(stats.totalTxBytes)
 
         return buildStatusNotification(
-            title = "Connected • ${currentHostnameLabel()}",
-            text = "↓ $downSpeed  ↑ $upSpeed  •  Total ↓ $totalDown  ↑ $totalUp",
-            subText = "Connected",
+            title = loc.getString(R.string.notif_connected_title, currentHostnameLabel()),
+            text = loc.getString(R.string.notif_connected_stats, downSpeed, upSpeed, totalDown, totalUp),
+            subText = loc.getString(R.string.notif_connected_subtext),
             connectedSinceMs = stats.connectedSinceWallMs,
         )
     }
@@ -413,9 +429,10 @@ internal class SstpVpnService : VpnService() {
     private fun beForegrounded() {
         ensureNotificationChannels()
 
+        val loc = localizedRes()
         val notification = buildStatusNotification(
-            title = "Connecting…",
-            text = "Establishing SSTP tunnel to ${currentHostnameLabel()}",
+            title = loc.getString(R.string.notif_connecting_title),
+            text = loc.getString(R.string.notif_connecting_text, currentHostnameLabel()),
         )
 
         val foregroundType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -427,10 +444,11 @@ internal class SstpVpnService : VpnService() {
     }
 
     internal fun notifyMessage(message: String, id: Int, channel: String) {
+        val loc = localizedRes()
         val title = when (channel) {
-            NOTIFICATION_ERROR_CHANNEL -> "Connection Error"
-            NOTIFICATION_RECONNECT_CHANNEL -> "Reconnecting"
-            else -> getString(R.string.app_name)
+            NOTIFICATION_ERROR_CHANNEL -> loc.getString(R.string.notif_error_header)
+            NOTIFICATION_RECONNECT_CHANNEL -> loc.getString(R.string.notif_reconnecting_header)
+            else -> loc.getString(R.string.app_name)
         }
         NotificationCompat.Builder(this, channel).also {
             it.setSmallIcon(R.drawable.ic_baseline_vpn_lock_24)
