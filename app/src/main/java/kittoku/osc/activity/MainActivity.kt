@@ -17,8 +17,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -27,7 +30,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -658,19 +663,24 @@ private fun MainAppContent(
                     colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
                     expandedShadowElevation = 6.dp,
                 ) {
-                    MainTab.entries.forEach { tab ->
-                        val selected = currentTab == tab
-                        FloatingNavPillItem(
-                            label = stringResource(tab.labelRes),
-                            icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            selected = selected,
-                            onClick = {
-                                if (tab != MainTab.SETTINGS || currentTab == MainTab.SETTINGS) {
-                                    activeSettingsCategory = null
-                                }
-                                currentTab = tab
-                            },
-                        )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MainTab.entries.forEach { tab ->
+                            val selected = currentTab == tab
+                            FloatingNavPillItem(
+                                label = stringResource(tab.labelRes),
+                                icon = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                selected = selected,
+                                onClick = {
+                                    if (tab != MainTab.SETTINGS || currentTab == MainTab.SETTINGS) {
+                                        activeSettingsCategory = null
+                                    }
+                                    currentTab = tab
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -760,28 +770,56 @@ private fun FloatingNavPillItem(
         animationSpec = effectsSpec,
         label = "navPillContent",
     )
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (selected) 18.dp else 13.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "navPillPadding",
+    )
 
     Surface(
         onClick = onClick,
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
+        modifier = Modifier
+            .height(44.dp)
+            .defaultMinSize(minWidth = 48.dp),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(22.dp),
             )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-            )
+            AnimatedVisibility(
+                visible = selected,
+                enter = expandHorizontally(
+                    animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+                    expandFrom = Alignment.Start,
+                ) + fadeIn(
+                    animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
+                ),
+                exit = shrinkHorizontally(
+                    animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                    shrinkTowards = Alignment.Start,
+                ) + fadeOut(
+                    animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                ),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
         }
     }
 }
