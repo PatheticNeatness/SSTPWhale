@@ -35,6 +35,7 @@ import kittoku.osc.preference.accessor.resetReconnectionLife
 import kittoku.osc.preference.accessor.setBooleanPrefValue
 import kittoku.osc.preference.accessor.setIntPrefValue
 import kittoku.osc.ui.locale.AppLanguageManager
+import kittoku.osc.wireguard.WireGuardManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +120,9 @@ internal class SstpVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         return when (intent?.action) {
             ACTION_VPN_CONNECT -> {
+                if (WireGuardManager.state.value.isActive) {
+                    WireGuardManager.disconnect(this)
+                }
                 jobReconnect?.cancel()
                 jobReconnect = null
                 controller?.shutdownNow()

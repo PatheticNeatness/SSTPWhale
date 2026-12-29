@@ -54,6 +54,18 @@
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="MS-SSTP VPN tunnel service" />
+        </service>
+
+        <service
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:name=".wireguard.WireGuardService">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="WireGuard and AmneziaWG VPN tunnel management" />
         </service>
 
         <service

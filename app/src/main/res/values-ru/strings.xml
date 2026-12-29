@@ -4,6 +4,8 @@
 
     <!-- Navigation & Common -->
     <string name="nav_home">Главная</string>
+    <string name="nav_sstp">SSTP</string>
+    <string name="nav_wireguard">WireGuard</string>
     <string name="nav_profiles">Профили</string>
     <string name="nav_settings">Настройки</string>
     <string name="cd_back">Назад</string>
@@ -402,4 +404,55 @@
     <string name="err_route_invalid">Некорректный маршрут: %1$s</string>
     <string name="err_reconnect_count">Количество попыток должно быть положительным числом</string>
     <string name="err_reconnect_interval">Интервал переподключения должен быть не менее 1 секунды</string>
+
+    <!-- WireGuard / AmneziaWG -->
+    <string name="wg_notif_connecting_text">Установка WireGuard-туннеля к %1$s</string>
+    <string name="wg_enter_config_hint">Загрузите .conf файл WireGuard или AmneziaWG для начала</string>
+    <string name="wg_btn_connect">Подключить WireGuard</string>
+    <string name="wg_btn_disconnect">Отключить WireGuard</string>
+    <string name="wg_btn_import_first">Загрузить .conf файл</string>
+    <string name="wg_import_card_title">Загрузка конфига WireGuard</string>
+    <string name="wg_import_card_desc">Поддерживаются обычные файлы WireGuard и AmneziaWG (.conf) с параметрами обфускации.</string>
+    <string name="wg_btn_import_file">Импорт .conf</string>
+    <string name="wg_btn_paste_config">Вставить текст</string>
+    <string name="wg_saved_tunnels_title">Туннели WireGuard</string>
+    <string name="wg_saved_empty_subtitle">Конфиги пока не добавлены</string>
+    <string name="wg_saved_one_subtitle">1 сохранённый туннель</string>
+    <string name="wg_saved_many_subtitle">Сохранённых туннелей: %1$d</string>
+    <string name="wg_empty_title">Нет конфигов WireGuard</string>
+    <string name="wg_empty_desc">Загрузите файл .conf с вашего сервера WireGuard или AmneziaWG, либо вставьте его текст вручную.</string>
+    <string name="wg_badge_active">Активен</string>
+    <string name="wg_badge_awg">AmneziaWG</string>
+    <string name="wg_badge_wg">WireGuard</string>
+    <string name="wg_details_title">Параметры туннеля</string>
+    <string name="wg_details_active_sub">Рукопожатие, статистика трафика и параметры узла</string>
+    <string name="wg_details_ready_sub">Параметры выбранной конфигурации</string>
+    <string name="wg_field_endpoint">Адрес узла (Endpoint)</string>
+    <string name="wg_field_addresses">Адрес интерфейса</string>
+    <string name="wg_field_dns">DNS-серверы</string>
+    <string name="wg_field_allowed_ips">Разрешённые IP (AllowedIPs)</string>
+    <string name="wg_field_peer_key">Публичный ключ узла</string>
+    <string name="wg_field_awg_params">Обфускация AmneziaWG</string>
+    <string name="wg_field_handshake">Последнее рукопожатие</string>
+    <string name="wg_handshake_waiting">Ожидание рукопожатия…</string>
+    <string name="wg_handshake_just_now">Только что</string>
+    <string name="wg_handshake_seconds_ago">%1$d с назад</string>
+    <string name="wg_handshake_minutes_ago">%1$d мин %2$d с назад</string>
+    <string name="wg_keepalive_pill">Keepalive %1$d с</string>
+    <string name="wg_dialog_paste_title">Вставить конфиг WireGuard</string>
+    <string name="wg_dialog_edit_title">Редактировать конфиг WireGuard</string>
+    <string name="wg_dialog_name_label">Название туннеля</string>
+    <string name="wg_dialog_name_placeholder">Мой сервер WireGuard</string>
+    <string name="wg_dialog_config_label">Конфигурация (.conf)</string>
+    <string name="wg_dialog_valid_summary">Корректный конфиг %1$s • %2$s</string>
+    <string name="wg_dialog_delete">Удалить туннель</string>
+    <string name="wg_dialog_export">Экспорт .conf</string>
+    <string name="wg_cd_edit_tunnel">Просмотр или редактирование туннеля</string>
+    <string name="wg_msg_imported">Импортирован туннель «%1$s»</string>
+    <string name="wg_msg_import_failed">Ошибка в конфиге WireGuard: %1$s</string>
+    <string name="wg_msg_updated">Обновлён туннель «%1$s»</string>
+    <string name="wg_msg_deleted">Удалён туннель «%1$s»</string>
+    <string name="wg_msg_exported">Конфиг WireGuard экспортирован</string>
+    <string name="wg_msg_export_failed">Не удалось экспортировать конфиг</string>
+    <string name="wg_msg_disconnect_before_edit">Отключите активный туннель перед редактированием</string>
 </resources>

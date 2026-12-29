@@ -13,6 +13,9 @@ import kittoku.osc.unit.ppp.auth.PAP_CODE_AUTHENTICATE_NAK
 import kittoku.osc.unit.sstp.SSTP_PACKET_TYPE_DATA
 import kittoku.osc.ui.locale.AppLanguage
 import kittoku.osc.update.AppUpdater
+import kittoku.osc.wireguard.WireGuardConfigHelper
+import org.amnezia.awg.backend.Tunnel
+import org.amnezia.awg.crypto.KeyPair
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,5 +128,64 @@ class AuditRegressionTest {
         assertEquals(AppLanguage.ENGLISH, AppLanguage.fromTag("en-US"))
         assertEquals(AppLanguage.RUSSIAN, AppLanguage.fromTag("ru"))
         assertEquals(AppLanguage.RUSSIAN, AppLanguage.fromTag("ru-RU"))
+    }
+
+    @Test
+    fun wireGuardStandardAndAmneziaConfigsParseCleanly() {
+        val clientKey = KeyPair().privateKey.toBase64()
+        val peerPubKey = KeyPair().publicKey.toBase64()
+
+        val standardConf = "\uFEFF; comment line\r\n" +
+            "[Interface]\r\n" +
+            "PrivateKey = $clientKey\r\n" +
+            "Address = 10.66.66.2/32\r\n" +
+            "DNS = 1.1.1.1, 8.8.8.8\r\n" +
+            "MTU = 1420\r\n\r\n" +
+            "[Peer]\r\n" +
+            "PublicKey = $peerPubKey\r\n" +
+            "Endpoint = 203.0.113.10:51820\r\n" +
+            "AllowedIPs = 0.0.0.0/0, ::/0\r\n" +
+            "PersistentKeepalive = 25\r\n"
+
+        val stdSummary = WireGuardConfigHelper.summarize(standardConf)
+        assertTrue("Expected valid standard WG config: ${stdSummary.errorMessage}", stdSummary.isValid)
+        assertFalse(stdSummary.isAmneziaWg)
+        assertEquals(1420, stdSummary.mtu)
+        assertEquals("203.0.113.10:51820", stdSummary.endpoint)
+        assertEquals(25, stdSummary.persistentKeepalive)
+        assertEquals(listOf("10.66.66.2/32"), stdSummary.addresses)
+
+        val awgConf = """
+            [Interface]
+            PrivateKey = $clientKey
+            Address = 10.8.1.2/32
+            DNS = 1.1.1.1
+            Jc = 4
+            Jmin = 50
+            Jmax = 400
+            S1 = 55
+            S2 = 60
+            H1 = 123456
+            H2 = 234567
+            H3 = 345678
+            H4 = 456789
+
+            [Peer]
+            PublicKey = $peerPubKey
+            Endpoint = 198.51.100.7:443
+            AllowedIPs = 0.0.0.0/0
+        """.trimIndent()
+
+        val awgSummary = WireGuardConfigHelper.summarize(awgConf)
+        assertTrue("Expected valid AmneziaWG config: ${awgSummary.errorMessage}", awgSummary.isValid)
+        assertTrue(awgSummary.isAmneziaWg)
+        assertTrue(awgSummary.awgSummary?.contains("Jc=4") == true)
+        assertTrue(awgSummary.awgSummary?.contains("S1=55") == true)
+
+        val badSummary = WireGuardConfigHelper.summarize("[Interface]\nPrivateKey = not-a-valid-key")
+        assertFalse(badSummary.isValid)
+
+        val safeName = WireGuardConfigHelper.safeInterfaceName("Москва Сервер (очень длинное имя)!")
+        assertFalse(Tunnel.isNameInvalid(safeName))
     }
 }

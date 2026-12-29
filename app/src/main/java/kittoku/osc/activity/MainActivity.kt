@@ -5,9 +5,11 @@ import android.app.Activity
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Bookmarks
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Download
@@ -52,6 +55,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -109,12 +113,17 @@ import kittoku.osc.ui.screen.HomeScreen
 import kittoku.osc.ui.screen.ProfilesScreen
 import kittoku.osc.ui.screen.SettingsCategory
 import kittoku.osc.ui.screen.SettingsScreen
+import kittoku.osc.ui.screen.WireGuardScreen
 import kittoku.osc.ui.state.rememberOscPreferenceStore
 import kittoku.osc.ui.theme.OpenSstpTheme
 import kittoku.osc.update.AppUpdateInfo
 import kittoku.osc.update.AppUpdater
 import kittoku.osc.update.GITHUB_REPO_URL
 import kittoku.osc.update.UpdateCheckResult
+import kittoku.osc.wireguard.WireGuardConfigHelper
+import kittoku.osc.wireguard.WireGuardManager
+import kittoku.osc.wireguard.WireGuardProfile
+import kittoku.osc.wireguard.WireGuardProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
@@ -126,7 +135,8 @@ private enum class MainTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
 ) {
-    HOME(R.string.nav_home, Icons.Rounded.Shield, Icons.Outlined.Shield),
+    HOME(R.string.nav_sstp, Icons.Rounded.Shield, Icons.Outlined.Shield),
+    WIREGUARD(R.string.nav_wireguard, Icons.Rounded.VpnKey, Icons.Outlined.VpnKey),
     PROFILES(R.string.nav_profiles, Icons.Rounded.Bookmarks, Icons.Outlined.Bookmarks),
     SETTINGS(R.string.nav_settings, Icons.Rounded.Tune, Icons.Outlined.Tune),
 }
@@ -134,6 +144,8 @@ private enum class MainTab(
 class MainActivity : AppCompatActivity() {
     private lateinit var prefs: SharedPreferences
     private val snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    private var pendingWgProfileToConnect: WireGuardProfile? = null
+    private var pendingWgProfileToExport: WireGuardProfile? = null
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -144,6 +156,41 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             startVpnService(ACTION_VPN_CONNECT)
+        }
+    }
+
+    private val wgVpnPrepareLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val pending = pendingWgProfileToConnect
+        pendingWgProfileToConnect = null
+        if (result.resultCode == Activity.RESULT_OK && pending != null) {
+            WireGuardManager.connect(this, pending)
+        }
+    }
+
+    private val wgImportConfLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.also { importWireGuardConfUri(it) }
+    }
+
+    private val wgExportConfLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri ->
+        val profile = pendingWgProfileToExport
+        pendingWgProfileToExport = null
+        if (uri != null && profile != null) {
+            try {
+                contentResolver.openOutputStream(uri)?.use { stream ->
+                    BufferedOutputStream(stream).use { buffered ->
+                        buffered.write(profile.configText.toByteArray(Charsets.UTF_8))
+                    }
+                }
+                snackbarEvents.tryEmit(getString(R.string.wg_msg_exported))
+            } catch (_: Exception) {
+                snackbarEvents.tryEmit(getString(R.string.wg_msg_export_failed))
+            }
         }
     }
 
@@ -232,6 +279,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = PreferenceManager.getDefaultSharedPreferences(this)
         AppLanguageManager.syncRestoredPreferenceIfNeeded(prefs)
+        WireGuardProfileRepository.ensureLoaded(prefs)
 
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -255,6 +303,19 @@ class MainActivity : AppCompatActivity() {
                     },
                     snackbarEvents = snackbarEvents,
                     onToggleConnection = ::handleToggleConnection,
+                    onToggleWireGuard = ::handleToggleWireGuard,
+                    onImportWireGuardConf = {
+                        wgImportConfLauncher.launch(arrayOf("*/*"))
+                    },
+                    onExportWireGuardConf = { profile ->
+                        pendingWgProfileToExport = profile
+                        val safeBase = profile.name
+                            .trim()
+                            .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+                            .trim('_')
+                            .ifBlank { "wireguard" }
+                        wgExportConfLauncher.launch("$safeBase.conf")
+                    },
                     onImportProfile = { importLauncher.launch(arrayOf("application/json")) },
                     onExportProfile = {
                         val safeBase = getStringPrefValue(OscPrefKey.HOME_HOSTNAME, prefs)
@@ -304,11 +365,61 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun importWireGuardConfUri(uri: Uri) {
+        try {
+            val rawText = contentResolver.openInputStream(uri)?.use { stream ->
+                BufferedInputStream(stream).reader(Charsets.UTF_8).use { reader ->
+                    reader.readText()
+                }
+            }
+            if (rawText.isNullOrBlank()) {
+                snackbarEvents.tryEmit(getString(R.string.wg_msg_import_failed, "empty file"))
+                return
+            }
+            val displayName = resolveDisplayName(uri)
+            val profileName = WireGuardConfigHelper.deriveProfileNameFromFileName(displayName)
+            val saved = WireGuardProfileRepository.addProfile(profileName, rawText, prefs)
+            snackbarEvents.tryEmit(getString(R.string.wg_msg_imported, saved.name))
+        } catch (e: Exception) {
+            snackbarEvents.tryEmit(
+                getString(R.string.wg_msg_import_failed, e.message ?: e.javaClass.simpleName),
+            )
+        }
+    }
+
+    private fun resolveDisplayName(uri: Uri): String? {
+        return runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) cursor.getString(idx) else null
+                } else {
+                    null
+                }
+            }
+        }.getOrNull() ?: uri.lastPathSegment
+    }
+
+    private fun handleToggleWireGuard(profile: WireGuardProfile, connect: Boolean) {
+        if (connect) {
+            VpnService.prepare(this)?.also { prepareIntent ->
+                pendingWgProfileToConnect = profile
+                wgVpnPrepareLauncher.launch(prepareIntent)
+            } ?: WireGuardManager.connect(this, profile)
+        } else {
+            WireGuardManager.disconnect(this)
+        }
+    }
+
     private fun handleToggleConnection(connect: Boolean) {
         if (connect) {
             checkPreferences(prefs, this)?.also { errorMessage ->
                 snackbarEvents.tryEmit(getString(R.string.msg_invalid_setting, errorMessage))
                 return
+            }
+
+            if (WireGuardManager.state.value.isActive) {
+                WireGuardManager.disconnect(this)
             }
 
             VpnService.prepare(this)?.also { prepareIntent ->
@@ -338,6 +449,9 @@ private fun MainAppContent(
     onSelectLanguage: (AppLanguage) -> Unit,
     snackbarEvents: MutableSharedFlow<String>,
     onToggleConnection: (Boolean) -> Unit,
+    onToggleWireGuard: (WireGuardProfile, Boolean) -> Unit,
+    onImportWireGuardConf: () -> Unit,
+    onExportWireGuardConf: (WireGuardProfile) -> Unit,
     onImportProfile: () -> Unit,
     onExportProfile: () -> Unit,
     onPickCertDir: () -> Unit,
@@ -370,11 +484,13 @@ private fun MainAppContent(
     }
 
     val homeListState = rememberLazyListState()
+    val wireGuardListState = rememberLazyListState()
     val profilesListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
 
     val activeListState = when (currentTab) {
         MainTab.HOME -> homeListState
+        MainTab.WIREGUARD -> wireGuardListState
         MainTab.PROFILES -> profilesListState
         MainTab.SETTINGS -> settingsListState
     }
@@ -563,6 +679,50 @@ private fun MainAppContent(
                             onShowMessage = ::showMessage,
                             contentPadding = innerPadding,
                             listState = homeListState,
+                        )
+                    }
+
+                    MainTab.WIREGUARD -> {
+                        WireGuardScreen(
+                            onToggleConnection = onToggleWireGuard,
+                            onImportConfFile = onImportWireGuardConf,
+                            onSavePastedConfig = { name, rawConfig ->
+                                try {
+                                    val saved = WireGuardProfileRepository.addProfile(name, rawConfig, prefs)
+                                    showMessage(context.getString(R.string.wg_msg_imported, saved.name))
+                                } catch (e: Exception) {
+                                    showMessage(
+                                        context.getString(
+                                            R.string.wg_msg_import_failed,
+                                            e.message ?: e.javaClass.simpleName,
+                                        ),
+                                    )
+                                }
+                            },
+                            onUpdateProfile = { id, name, rawConfig ->
+                                try {
+                                    val updated = WireGuardProfileRepository.updateProfile(id, name, rawConfig, prefs)
+                                    showMessage(context.getString(R.string.wg_msg_updated, updated.name))
+                                } catch (e: Exception) {
+                                    showMessage(
+                                        context.getString(
+                                            R.string.wg_msg_import_failed,
+                                            e.message ?: e.javaClass.simpleName,
+                                        ),
+                                    )
+                                }
+                            },
+                            onDeleteProfile = { profile ->
+                                WireGuardProfileRepository.deleteProfile(profile.id, prefs)
+                                showMessage(context.getString(R.string.wg_msg_deleted, profile.name))
+                            },
+                            onExportProfile = onExportWireGuardConf,
+                            onSelectProfile = { profile ->
+                                WireGuardProfileRepository.selectProfile(profile.id, prefs)
+                            },
+                            onShowMessage = ::showMessage,
+                            contentPadding = innerPadding,
+                            listState = wireGuardListState,
                         )
                     }
 

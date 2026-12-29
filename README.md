@@ -20,6 +20,9 @@
 
 ## Highlights & Improvements
 
+- **Dual Protocol: MS-SSTP + WireGuard / AmneziaWG**
+  - Dedicated **WireGuard** tab alongside **SSTP** in the floating navigation bar.
+  - Import standard **WireGuard** and **AmneziaWG** (`.conf`, including `Jc`/`Jmin`/`Jmax`/`S1`–`S4`/`H1`–`H4`/`I1`–`I5` obfuscation parameters) via file picker or paste editor, with live validation, multi-tunnel switching, handshake tracking, live download/upload speeds, persistent status notification, and automatic handoff with SSTP.
 - **Material 3 Expressive UI (Jetpack Compose + Material 3 1.5.0)**
   - Uses `MaterialExpressiveTheme` with `MotionScheme.expressive()` spring animations, `SegmentedListItem` cards, shape-morphing `ToggleButton`, `LoadingIndicator`, and `LinearWavyProgressIndicator`.
   - **Dynamic Color (Material You)** on Android 12+ with an expressive Teal & Coral tonal palette fallback, plus an Android 13+ monochrome themed adaptive icon.
