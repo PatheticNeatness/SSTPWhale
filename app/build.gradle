@@ -18,8 +18,8 @@ android {
         applicationId "kittoku.osc.sstpwhale"
         minSdk 24
         targetSdk 36
-        versionCode 56
-        versionName "1.14.1"
+        versionCode 57
+        versionName "1.14.2"
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
@@ -77,6 +77,19 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+    }
+
+    packaging {
+        jniLibs {
+            // Strip unused root CLI executables bundled by amneziawg-android;
+            // GoBackend only loads libam-go.so.
+            excludes += ['**/libam.so', '**/libam-quick.so']
+        }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 }
 

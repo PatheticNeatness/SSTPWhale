@@ -36,10 +36,13 @@
 }
 -keep class kittoku.osc.wireguard.** { *; }
 
-# Keep WireGuard / AmneziaWG JNI and backend entry points
--keep class org.amnezia.awg.backend.** { *; }
--keep class org.amnezia.awg.GoBackend { *; }
--keep class org.amnezia.awg.ProxyGoBackend { *; }
+# Keep only the exact WireGuard / AmneziaWG JNI & VpnService entry points
+# (so R8 strips unused RootShell / su / ProxyGoBackend classes from release builds)
+-keep class org.amnezia.awg.backend.AbstractBackend$VpnService { *; }
+-keep interface org.amnezia.awg.backend.SocketProtector { *; }
+-keep class org.amnezia.awg.GoBackend {
+    native <methods>;
+}
 
 # Keep Android entry points
 -keep class kittoku.osc.activity.** { *; }
