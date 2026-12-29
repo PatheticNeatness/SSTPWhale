@@ -1,7 +1,9 @@
 package kittoku.osc.update
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -15,6 +17,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -59,7 +62,8 @@ internal sealed interface UpdateCheckResult {
 }
 
 internal enum class InstallLaunchResult {
-    LAUNCHED,
+    COMMITTED_SESSION,
+    LAUNCHED_FALLBACK,
     NEEDS_PERMISSION,
 }
 
@@ -72,6 +76,27 @@ internal object AppUpdater {
             throw SecurityException("Refusing non-HTTPS update URL: ${parsed.protocol}")
         }
         return parsed
+    }
+
+    internal fun selectBestApkAsset(
+        assets: List<GitHubAssetDto>,
+        supportedAbis: List<String> = Build.SUPPORTED_ABIS?.toList().orEmpty(),
+    ): GitHubAssetDto? {
+        val apkAssets = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        if (apkAssets.isEmpty()) return null
+
+        val releaseApks = apkAssets.filter { it.name.contains("release", ignoreCase = true) }
+            .ifEmpty { apkAssets }
+
+        // Prefer ABI-matched slim APK (e.g. arm64-v8a ~13 MB) for faster download & scan
+        for (abi in supportedAbis) {
+            val match = releaseApks.firstOrNull { it.name.contains(abi, ignoreCase = true) }
+            if (match != null) return match
+        }
+
+        // Fall back to universal APK, then any release APK
+        return releaseApks.firstOrNull { it.name.contains("universal", ignoreCase = true) }
+            ?: releaseApks.firstOrNull()
     }
 
     suspend fun checkForUpdate(
@@ -106,12 +131,7 @@ internal object AppUpdater {
                     return@withContext UpdateCheckResult.UpToDate(currentVersion)
                 }
 
-                val apkAsset = release.assets.firstOrNull { asset ->
-                    asset.name.endsWith(".apk", ignoreCase = true) &&
-                        asset.name.contains("release", ignoreCase = true)
-                } ?: release.assets.firstOrNull { asset ->
-                    asset.name.endsWith(".apk", ignoreCase = true)
-                }
+                val apkAsset = selectBestApkAsset(release.assets)
 
                 val verifiedDownloadUrl = apkAsset?.browserDownloadUrl
                     ?.trim()
@@ -227,15 +247,7 @@ internal object AppUpdater {
                 }
             }
 
-            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageArchiveInfo(
-                    targetFile.absolutePath,
-                    PackageManager.PackageInfoFlags.of(0),
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageArchiveInfo(targetFile.absolutePath, 0)
-            }
+            val archiveInfo = getArchivePackageInfo(context, targetFile)
             if (archiveInfo == null) {
                 targetFile.delete()
                 throw IllegalStateException("Downloaded file is not a valid Android APK")
@@ -258,6 +270,17 @@ internal object AppUpdater {
         }
     }
 
+    private fun getArchivePackageInfo(context: Context, apkFile: File) =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            context.packageManager.getPackageArchiveInfo(
+                apkFile.absolutePath,
+                PackageManager.PackageInfoFlags.of(0),
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+        }
+
     fun canInstallPackages(context: Context): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             context.packageManager.canRequestPackageInstalls()
@@ -278,11 +301,81 @@ internal object AppUpdater {
         }
     }
 
-    fun launchApkInstaller(context: Context, apkFile: File): InstallLaunchResult {
+    /**
+     * Installs the APK using Android's official PackageInstaller Session API with
+     * USER_ACTION_NOT_REQUIRED (Android 12+) and update ownership (Android 14+) so
+     * subsequent self-updates require minimal or zero extra confirmation clicks.
+     */
+    suspend fun installApk(context: Context, apkFile: File): InstallLaunchResult = withContext(Dispatchers.IO) {
         if (!canInstallPackages(context)) {
-            return InstallLaunchResult.NEEDS_PERMISSION
+            return@withContext InstallLaunchResult.NEEDS_PERMISSION
         }
 
+        UpdateInstallBus.setState(UpdateInstallState.Committing)
+
+        try {
+            val archivePkg = getArchivePackageInfo(context, apkFile)?.packageName ?: context.packageName
+            val isSelfUpdate = archivePkg == context.packageName
+            val packageInstaller = context.packageManager.packageInstaller
+
+            val params = PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL,
+            ).apply {
+                setAppPackageName(archivePkg)
+                setSize(apkFile.length())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isSelfUpdate) {
+                    setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setPackageSource(PackageInstaller.PACKAGE_SOURCE_OTHER)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isSelfUpdate) {
+                    setRequestUpdateOwnership(true)
+                }
+            }
+
+            val sessionId = packageInstaller.createSession(params)
+            val session = packageInstaller.openSession(sessionId)
+
+            try {
+                session.openWrite("base.apk", 0, apkFile.length()).use { out ->
+                    FileInputStream(apkFile).use { input ->
+                        input.copyTo(out, bufferSize = 32 * 1024)
+                    }
+                    session.fsync(out)
+                }
+
+                // Explicit BroadcastReceiver Intent required for FLAG_MUTABLE on Android 14+
+                val callbackIntent = Intent(context, UpdateInstallReceiver::class.java)
+                val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val statusIntent = PendingIntent.getBroadcast(
+                    context,
+                    sessionId,
+                    callbackIntent,
+                    pendingFlags,
+                )
+
+                session.commit(statusIntent.intentSender)
+                InstallLaunchResult.COMMITTED_SESSION
+            } catch (e: Throwable) {
+                runCatching { session.abandon() }
+                throw e
+            } finally {
+                runCatching { session.close() }
+            }
+        } catch (_: Exception) {
+            // Fall back cleanly to FileProvider ACTION_VIEW if a device OEM restricts PackageInstaller sessions
+            UpdateInstallBus.reset()
+            launchLegacyInstaller(context, apkFile)
+            InstallLaunchResult.LAUNCHED_FALLBACK
+        }
+    }
+
+    private fun launchLegacyInstaller(context: Context, apkFile: File) {
         val apkUri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -293,7 +386,6 @@ internal object AppUpdater {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
-        return InstallLaunchResult.LAUNCHED
     }
 
     internal fun normalizeVersion(raw: String): String {

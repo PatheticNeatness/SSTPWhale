@@ -13,6 +13,7 @@ import kittoku.osc.unit.ppp.auth.PAP_CODE_AUTHENTICATE_NAK
 import kittoku.osc.unit.sstp.SSTP_PACKET_TYPE_DATA
 import kittoku.osc.ui.locale.AppLanguage
 import kittoku.osc.update.AppUpdater
+import kittoku.osc.update.GitHubAssetDto
 import kittoku.osc.wireguard.WireGuardConfigHelper
 import org.amnezia.awg.backend.Tunnel
 import org.amnezia.awg.crypto.KeyPair
@@ -118,6 +119,20 @@ class AuditRegressionTest {
         assertTrue(AppUpdater.isNewerVersion("v2.0.0", "1.12.0"))
         assertFalse(AppUpdater.isNewerVersion("1.12.0", "1.12.0"))
         assertFalse(AppUpdater.isNewerVersion("1.11.9", "1.12.0"))
+
+        val assets = listOf(
+            GitHubAssetDto("SSTPWhale-v1.14.1-universal-release.apk", 39_000_000L, "https://example.com/u.apk"),
+            GitHubAssetDto("SSTPWhale-v1.14.1-arm64-v8a-release.apk", 13_000_000L, "https://example.com/64.apk"),
+            GitHubAssetDto("SSTPWhale-v1.14.1-armeabi-v7a-release.apk", 12_000_000L, "https://example.com/32.apk"),
+        )
+        assertEquals(
+            "SSTPWhale-v1.14.1-arm64-v8a-release.apk",
+            AppUpdater.selectBestApkAsset(assets, listOf("arm64-v8a", "armeabi-v7a"))?.name,
+        )
+        assertEquals(
+            "SSTPWhale-v1.14.1-universal-release.apk",
+            AppUpdater.selectBestApkAsset(assets, listOf("x86_64"))?.name,
+        )
     }
 
     @Test

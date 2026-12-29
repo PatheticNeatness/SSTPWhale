@@ -351,6 +351,10 @@
     <string name="update_btn_downloading">Загрузка…</string>
     <string name="update_btn_open_release">Открыть релиз</string>
     <string name="update_download_failed">Ошибка загрузки: %1$s</string>
+    <string name="update_installing">Установка обновления…</string>
+    <string name="update_waiting_confirm">Подтвердите установку в системном окне…</string>
+    <string name="update_cancelled">Установка отменена.</string>
+    <string name="update_install_failed">Ошибка установки: %1$s</string>
 
     <!-- VPN Service Notifications -->
     <string name="notif_channel_status">Статус VPN-подключения</string>

@@ -351,6 +351,10 @@
     <string name="update_btn_downloading">Downloading…</string>
     <string name="update_btn_open_release">Open Release</string>
     <string name="update_download_failed">Download failed: %1$s</string>
+    <string name="update_installing">Installing update…</string>
+    <string name="update_waiting_confirm">Confirm update in the system dialog…</string>
+    <string name="update_cancelled">Installation was cancelled.</string>
+    <string name="update_install_failed">Install failed: %1$s</string>
 
     <!-- VPN Service Notifications -->
     <string name="notif_channel_status">VPN Connection Status</string>

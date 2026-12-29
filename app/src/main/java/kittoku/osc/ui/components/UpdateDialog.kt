@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +48,8 @@ import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.update.AppUpdateInfo
 import kittoku.osc.update.AppUpdater
 import kittoku.osc.update.InstallLaunchResult
+import kittoku.osc.update.UpdateInstallBus
+import kittoku.osc.update.UpdateInstallState
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -60,12 +64,22 @@ internal fun AppUpdateDialog(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
+    val installState by UpdateInstallBus.state.collectAsState()
     var isDownloading by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf<Float?>(0f) }
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var needsInstallPermission by remember { mutableStateOf(false) }
     var canInstall by remember { mutableStateOf(AppUpdater.canInstallPackages(context)) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val isBusy = isDownloading ||
+        installState is UpdateInstallState.Committing ||
+        installState is UpdateInstallState.WaitingConfirmation
+
+    DisposableEffect(Unit) {
+        UpdateInstallBus.reset()
+        onDispose { UpdateInstallBus.reset() }
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -80,20 +94,41 @@ internal fun AppUpdateDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    fun triggerInstall(file: File) {
-        when (AppUpdater.launchApkInstaller(context, file)) {
-            InstallLaunchResult.LAUNCHED -> {
-                needsInstallPermission = false
+    LaunchedEffect(installState) {
+        when (val st = installState) {
+            is UpdateInstallState.Succeeded -> {
                 onDismiss()
             }
-            InstallLaunchResult.NEEDS_PERMISSION -> {
-                needsInstallPermission = true
+            is UpdateInstallState.Cancelled -> {
+                errorMessage = context.getString(R.string.update_cancelled)
+            }
+            is UpdateInstallState.Failed -> {
+                errorMessage = context.getString(R.string.update_install_failed, st.message)
+            }
+            else -> Unit
+        }
+    }
+
+    fun triggerInstall(file: File) {
+        errorMessage = null
+        scope.launch {
+            when (AppUpdater.installApk(context, file)) {
+                InstallLaunchResult.COMMITTED_SESSION -> {
+                    needsInstallPermission = false
+                }
+                InstallLaunchResult.LAUNCHED_FALLBACK -> {
+                    needsInstallPermission = false
+                    onDismiss()
+                }
+                InstallLaunchResult.NEEDS_PERMISSION -> {
+                    needsInstallPermission = true
+                }
             }
         }
     }
 
     AlertDialog(
-        onDismissRequest = { if (!isDownloading) onDismiss() },
+        onDismissRequest = { if (!isBusy) onDismiss() },
         shape = MaterialTheme.shapes.extraLarge,
         icon = {
             Icon(
@@ -180,6 +215,24 @@ internal fun AppUpdateDialog(
                             )
                         }
                     }
+                } else if (
+                    installState is UpdateInstallState.Committing ||
+                    installState is UpdateInstallState.WaitingConfirmation
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = stringResource(
+                                if (installState is UpdateInstallState.WaitingConfirmation) {
+                                    R.string.update_waiting_confirm
+                                } else {
+                                    R.string.update_installing
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
 
                 if (needsInstallPermission) {
@@ -227,6 +280,7 @@ internal fun AppUpdateDialog(
             when {
                 needsInstallPermission -> {
                     Button(
+                        enabled = !isBusy,
                         onClick = {
                             if (AppUpdater.canInstallPackages(context)) {
                                 canInstall = true
@@ -245,18 +299,22 @@ internal fun AppUpdateDialog(
                 }
 
                 downloadedApk != null -> {
-                    Button(onClick = { downloadedApk?.let(::triggerInstall) }) {
+                    Button(
+                        enabled = !isBusy,
+                        onClick = { downloadedApk?.let(::triggerInstall) },
+                    ) {
                         Text(stringResource(R.string.update_btn_install))
                     }
                 }
 
                 update.apkDownloadUrl != null -> {
                     Button(
-                        enabled = !isDownloading,
+                        enabled = !isBusy,
                         onClick = {
                             isDownloading = true
                             errorMessage = null
                             downloadProgress = 0f
+                            UpdateInstallBus.reset()
                             scope.launch {
                                 try {
                                     val file = AppUpdater.downloadApk(
@@ -308,7 +366,7 @@ internal fun AppUpdateDialog(
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (!isDownloading) {
+                if (!isBusy) {
                     TextButton(onClick = { onOpenReleasePage(update.releaseUrl) }) {
                         Text(stringResource(R.string.action_github))
                     }
