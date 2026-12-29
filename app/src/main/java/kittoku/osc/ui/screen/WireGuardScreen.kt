@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.VpnLock
 import androidx.compose.material3.AlertDialog
@@ -83,6 +84,7 @@ import kittoku.osc.R
 import kittoku.osc.control.VpnTrafficTracker
 import kittoku.osc.ui.components.ExpressiveSectionHeader
 import kittoku.osc.ui.theme.MonoTechnicalStyle
+import kittoku.osc.update.AppUpdateInfo
 import kittoku.osc.wireguard.WgConnectionPhase
 import kittoku.osc.wireguard.WgRuntimeState
 import kittoku.osc.wireguard.WireGuardConfigHelper
@@ -97,6 +99,8 @@ import kotlinx.coroutines.delay
 internal fun WireGuardScreen(
     onToggleConnection: (WireGuardProfile, Boolean) -> Unit,
     onImportConfFile: () -> Unit,
+    availableUpdate: AppUpdateInfo? = null,
+    onOpenUpdateDialog: () -> Unit = {},
     onSavePastedConfig: (name: String, rawConfig: String) -> Unit,
     onUpdateProfile: (id: String, name: String, rawConfig: String) -> Unit,
     onDeleteProfile: (WireGuardProfile) -> Unit,
@@ -135,6 +139,41 @@ internal fun WireGuardScreen(
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
+        if (availableUpdate != null) {
+            item(key = "wg_update_available_banner") {
+                Surface(
+                    onClick = onOpenUpdateDialog,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SystemUpdate,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.home_update_available, availableUpdate.versionName),
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Text(
+                                text = stringResource(R.string.home_update_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item(key = "wg_hero_card") {
             WgHeroCard(
                 selectedProfile = selectedProfile,

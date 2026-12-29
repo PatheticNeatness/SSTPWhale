@@ -9,6 +9,7 @@ import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -74,8 +75,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,6 +94,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.preference.PreferenceManager
 import kittoku.osc.BuildConfig
 import kittoku.osc.R
@@ -476,6 +482,9 @@ private fun MainAppContent(
     var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var autoPromptedVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    var lastAutoCheckElapsedMs by rememberSaveable { mutableLongStateOf(0L) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     val inSettingsSubmenu = currentTab == MainTab.SETTINGS && activeSettingsCategory != null
 
@@ -507,14 +516,41 @@ private fun MainAppContent(
         }
     }
 
-    // Silent background update check on launch
-    LaunchedEffect(Unit) {
-        when (val result = AppUpdater.checkForUpdate()) {
-            is UpdateCheckResult.UpdateAvailable -> {
-                availableUpdate = result.info
+    // Automatic update check on app launch and foreground resume (throttled after a successful check)
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) {
+                val now = SystemClock.elapsedRealtime()
+                val shouldCheck = lastAutoCheckElapsedMs == 0L ||
+                    (now - lastAutoCheckElapsedMs) >= 30L * 60L * 1000L
+                if (shouldCheck && !isCheckingUpdate) {
+                    isCheckingUpdate = true
+                    coroutineScope.launch {
+                        try {
+                            when (val result = AppUpdater.checkForUpdate()) {
+                                is UpdateCheckResult.UpdateAvailable -> {
+                                    lastAutoCheckElapsedMs = SystemClock.elapsedRealtime()
+                                    availableUpdate = result.info
+                                    if (autoPromptedVersion != result.info.versionName) {
+                                        autoPromptedVersion = result.info.versionName
+                                        showUpdateDialog = true
+                                    }
+                                }
+                                is UpdateCheckResult.UpToDate -> {
+                                    lastAutoCheckElapsedMs = SystemClock.elapsedRealtime()
+                                    availableUpdate = null
+                                }
+                                is UpdateCheckResult.Error -> Unit
+                            }
+                        } finally {
+                            isCheckingUpdate = false
+                        }
+                    }
+                }
             }
-            else -> Unit
         }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -686,6 +722,8 @@ private fun MainAppContent(
                         WireGuardScreen(
                             onToggleConnection = onToggleWireGuard,
                             onImportConfFile = onImportWireGuardConf,
+                            availableUpdate = availableUpdate,
+                            onOpenUpdateDialog = { showUpdateDialog = true },
                             onSavePastedConfig = { name, rawConfig ->
                                 try {
                                     val saved = WireGuardProfileRepository.addProfile(name, rawConfig, prefs)
